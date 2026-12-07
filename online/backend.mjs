@@ -12,15 +12,17 @@ export function connect(url,key) {
   const {session}=checked(await db.auth.getSession());
   const id=session?.user.id||"";
   onSession(session?.user||null);
-  if(!id)return {session:"",users:new Map(),saved:[],applications:[],applicationRecords:[]};
+  if(!id)return {accountError:false,session:"",users:new Map(),saved:[],applications:[],applicationRecords:[]};
   const profile=checked(await db.from("ak_profiles").select("*").eq("id",id).maybeSingle());
   onProfile({session:id,users:new Map(profile?[[id,profile]]:[])});
-  const [saved,applications,tracker]=profile?.active?await Promise.all([
+  const results=profile?.active?await Promise.allSettled([
    pages(()=>db.from("ak_saved").select("listing_id").eq("user_id",id).order("listing_id")),
    pages(()=>db.from("ak_submissions").select("id,listing_id,title,status,date").eq("user_id",id).eq("kind","Practice application").order("date",{ascending:false}).order("id")),
    pages(()=>db.from("ak_application_tracker").select("submission_id,stage,notes").eq("user_id",id).order("submission_id"))
-  ]):[[],[],[]];
-  return {session:id,users:new Map(profile?[[id,profile]]:[]),saved:saved.map(r=>r.listing_id),applications:applications.map(r=>r.listing_id).filter(Boolean),applicationRecords:applications.map(a=>({...a,...(tracker.find(t=>t.submission_id===a.id)||{})}))};
+  ]):[];
+  const [saved,applications,tracker]=[0,1,2].map(i=>results[i]?.status==="fulfilled"?results[i].value:[]);
+  const accountError=results.some(r=>r.status==="rejected");
+  return {accountError,session:id,users:new Map(profile?[[id,profile]]:[]),saved:saved.map(r=>r.listing_id),applications:applications.map(r=>r.listing_id).filter(Boolean),applicationRecords:applications.map(a=>({...a,...(tracker.find(t=>t.submission_id===a.id)||{})}))};
  }
  async function catalog(page,auth,id){
   const cat=categories.find(c=>c[0]===page);

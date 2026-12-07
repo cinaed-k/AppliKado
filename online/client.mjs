@@ -1,7 +1,8 @@
+import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml} from "../src/toolkit.mjs";
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
 import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
 import {connect} from "./backend.mjs";
-import {esc,btn,sectionTitle,categories,closed,defaults,media,option} from "../src/catalog.mjs";
+import {esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl} from "../src/catalog.mjs";
 import {home,homeFeatured,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
 import {info,field,area} from "../src/info.mjs";
 import {cms} from "../src/admin.mjs";
@@ -14,7 +15,9 @@ let initial=parseRoute(location.href,location.href)||parseRoute("/not-found",loc
 document.body.dataset.page=page;document.body.dataset.id=initial.id;
 const service=connect(document.body.dataset.url,document.body.dataset.key);
 let state={online:true,rows:[],settings:{...defaults},media:{...media},saved:[],applications:[],applicationRecords:[],accountLoading:true,recent:[],session:"",users:new Map(),submissions:[],loading:true,authState:"pending",page},working=false,formRevision,timer,routeVersion=0,identityReady=false,identityPromise,identityVersion=0;
-let catalogCache=null,catalogTask=null;
+let catalogCache=null,catalogTask=null,catalogGeneration=0;
+function invalidateCatalog(){catalogCache=null;catalogTask=null;catalogGeneration++;}
+let recoverySession=false;
 const publicDir=p=>p!=="saved"&&isDir(p);
 const staticPage=p=>["about","resources","faq","privacy","terms","not-found","forgot-password","reset-password"].includes(p);
 const filters={};
@@ -33,9 +36,9 @@ function askAuth(action){
 async function membership(action){
  if(!identityReady)await (identityPromise||loadIdentity());
  if(!state.session){askAuth(action);return false;}
- if(!active())throw Error("Your account is inactive or unavailable. Contact the editorial team.");return true;
+ if(!active())throw Error("Your account is inactive or unavailable. Contact the editorial team.");if(state.accountError)throw Error("Your account data could not be fully loaded. Use Retry account before changing account data.");return true;
 }
-const accountPages=["dashboard","profile","applications","onboarding","match","notifications"];
+const accountPages=["dashboard","profile","applications","onboarding","match","notifications","toolkit"];
 function authPage(){
  const user=state.users.get(state.session);
  if(state.session&&!user)return pane("Your account",'<p>Your account profile is unavailable. Please retry or contact the editorial team.</p><button data-retry>Retry</button><button data-logout>Sign out</button>');
@@ -59,9 +62,9 @@ function output(){
  const el=$("#output");if(!el)return;
  el.setAttribute("aria-busy",String(state.loading));
  if(state.loading)return;
- const shown=filtered(directoryRows(page,state),filters);const list=resultBody(shown,state,page==="saved");
+ const listScroll=$(".split-list")?.scrollTop||0;const detailScroll=$("#split-detail")?.scrollTop||0;const prior=state.selected;const shown=filtered(directoryRows(page,state),filters);const list=resultBody(shown,state,page==="saved");
  const suggestions=$("#search-suggestions");if(suggestions)suggestions.innerHTML=[...new Set(state.rows.flatMap(r=>[r.title,r.organization,...r.tags]))].slice(0,120).map(v=>`<option value="${esc(v)}"></option>`).join("");
- if(page!=="saved"&&shown.length){const id=shown.some(r=>r.id===state.selected)?state.selected:shown[0].id;state.selected=id;el.innerHTML=`<div class="split-directory"><div class="split-list">${list}</div><div id="split-detail" tabindex="-1">${detail(id,state)}</div></div>`;el.querySelectorAll('.split-list .listing').forEach(r=>{if(r.dataset.id===id)r.classList.add('selected-listing');});}else el.innerHTML=list;rewriteLinks(el);
+ if(page!=="saved"&&shown.length){const id=shown.some(r=>r.id===state.selected)?state.selected:shown[0].id;state.selected=id;el.innerHTML=`<div class="split-directory"><div class="split-list">${list}</div><div id="split-detail" tabindex="-1">${detail(id,state)}</div></div>`;el.querySelectorAll('.split-list .listing').forEach(r=>{if(r.dataset.id===id)r.classList.add('selected-listing');});}else el.innerHTML=list;rewriteLinks(el);if($(".split-list"))$(".split-list").scrollTop=listScroll;if(prior===state.selected&&$("#split-detail"))$("#split-detail").scrollTop=detailScroll;
 }
 function directoryShell(){
  if(page==="saved"&&!identityReady){$("#main").innerHTML=pane("Your saved opportunities",loadingResults("Loading your shortlist…"));return;}
@@ -89,7 +92,7 @@ function renderContent(){
  }else if(accountPages.includes(page)){
   if(!state.session)content=guestGate("Your student space","Sign in to access your dashboard, profile and applications.");
   else if(!member?.active)content=authPage();
-  else content=page==="dashboard"?dashboard(state):page==="applications"?applicationsPage(state):page==="match"?matchingPage(state):page==="notifications"?notificationsPage(state):profilePage(state);
+  else content=page==="toolkit"?toolkitPage(state,params):page==="dashboard"?dashboard(state):page==="applications"?applicationsPage(state):page==="match"?matchingPage(state):page==="notifications"?notificationsPage(state):profilePage(state);
  }else if(page==="login"||page==="register")content=authPage();
  else if(page==="cms"){
   formRevision=state.rows.find(r=>r.id===params.get("id"))?.revision;
@@ -100,7 +103,7 @@ function renderContent(){
  else if(["privacy","terms"].includes(page))content=policyPage(page);
  else if(page==="not-found")content=pane("Page not found",'<p>This page may have moved or been removed.</p>'+btn("/explore","Explore opportunities"));
  else if(page==="forgot-password")content=pane("Reset your password",'<form id="recovery" class="stack"><label>Email<input type="email" name="email" required autocomplete="email"></label><button class="button">Send recovery email</button></form>');
- else if(page==="reset-password")content=pane("Choose a new password",'<form id="reset-password" class="stack"><label>New password<input type="password" name="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>Confirm password<input type="password" name="confirm" required autocomplete="new-password"></label><button class="button">Update password</button></form>');
+ else if(page==="reset-password")content=pane("Choose a new password",recoverySession?'<form id="reset-password" class="stack"><label>New password<input type="password" name="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>Confirm password<input type="password" name="confirm" required autocomplete="new-password"></label><button class="button">Update password</button></form>':'<p>Open a valid password recovery link to continue.</p><a href="/forgot-password">Request recovery email</a>');
  else content=info(page,state);
  $("#main").innerHTML=content;
  // Keep a safe same-site destination on account-gate links.
@@ -121,13 +124,13 @@ function loadIdentity(){
   if(id!==state.session){state.users=new Map();state.saved=[];state.applications=[];state.applicationRecords=[];state.recent=[];}
   state.session=id;state.accountEmail=user?.email||"";state.recent=id?readRecent(id):[];if(!id)resolveProfile();state.accountName=user?.user_metadata?.display_name||user?.email?.split("@")[0]||"Your account";state.authState=id?"member":"guest";updateHeader();
  },profile=>{if(version===identityVersion){Object.assign(state,profile);updateHeader();resolveProfile();}}).then(auth=>{
-  if(version===identityVersion){Object.assign(state,auth);state.accountLoading=false;identityReady=true;resolveProfile();state.authState=auth.session?"member":"guest";updateHeader();}return auth;
+  if(version===identityVersion){Object.assign(state,auth);state.accountLoading=false;identityReady=true;resolveProfile();state.authState=auth.accountError?"error":auth.session?"member":"guest";updateHeader();}return auth;
  }).catch(error=>{rejectProfile(error);if(version===identityVersion){identityPromise=undefined;identityReady=false;state.authState="error";updateHeader();}throw error;});
  identityPromise=task;task.catch(()=>{});return task;
 }
 function publicCatalog(){
  if(catalogCache&&Date.now()-catalogCache.at<60000)return Promise.resolve(catalogCache.rows);
- if(!catalogTask)catalogTask=service.catalog("explore",state,"").then(rows=>{catalogCache={rows,at:Date.now()};return rows;}).finally(()=>{catalogTask=null;});
+ if(!catalogTask){const generation=catalogGeneration;const task=service.catalog("explore",state,"").then(rows=>{if(generation===catalogGeneration)catalogCache={rows,at:Date.now()};return rows;}).finally(()=>{if(catalogTask===task)catalogTask=null;});catalogTask=task;}
  return catalogTask;
 }
 function pageShell(){
@@ -139,7 +142,7 @@ function pageShell(){
 }
 async function loadRoute({reloadIdentity=false}={}){
  const version=++routeVersion,p=page,id=document.body.dataset.id||params.get("id");
- state.loading=true;state.rows=[];$("#warning").textContent="";
+ const cached=publicDir(p)&&catalogCache&&Date.now()-catalogCache.at<60000?catalogCache.rows:null;state.loading=!cached;state.rows=cached||[];$("#warning").textContent="";
  if(isDir(p)&&p!=="saved")directoryShell();
  if(p==="saved"&&identityReady)directoryShell();
  if(p==="saved"&&!identityReady)$("#main").innerHTML=pane("Your saved opportunities",loadingResults("Checking your account…"));
@@ -149,14 +152,14 @@ async function loadRoute({reloadIdentity=false}={}){
   const authTask=identityPromise;
   if(staticPage(p)){state.loading=false;render();return;}
   if(accountPages.includes(p)){
-   const catalogResult=["dashboard","match","notifications"].includes(p)?publicCatalog().then(rows=>({rows}),error=>({error})):Promise.resolve({rows:[]});
+   const catalogResult=["dashboard","match","notifications","toolkit"].includes(p)?publicCatalog().then(rows=>({rows}),error=>({error})):Promise.resolve({rows:[]});
    await profilePromise;if(version!==routeVersion)return;
    if(!state.session||!active()){state.loading=false;render();return;}
    if(p==="profile"||p==="onboarding"){state.loading=false;render();return;}
    render();
    const accountUpdate=authTask.then(()=>{if(version===routeVersion){if(p==="dashboard")refreshDashboard();else if(p==="applications")render();}});
    const catalogUpdate=catalogResult.then(result=>{if(version!==routeVersion)return;state.loading=false;if(result.error){$("#warning").textContent="Recommendations unavailable. Try refreshing.";state.rows=[];}else state.rows=result.rows;if(p==="dashboard")refreshDashboard();else render();});
-   await Promise.all([accountUpdate,catalogUpdate]);if(version===routeVersion&&["match","notifications"].includes(p))render();return;
+   await Promise.all([accountUpdate,catalogUpdate]);if(version===routeVersion&&["match","notifications","toolkit"].includes(p))render();return;
   }
   if(["deadlines","calendar","organizations"].includes(p)){
    if(p==="calendar"&&params.get("saved")==="1")await authTask;
@@ -177,6 +180,7 @@ async function loadRoute({reloadIdentity=false}={}){
    let next=safeNext(params.get("next"),location.href);try{next=next||safeNext(sessionStorage.getItem("applikado.auth.next"),location.href);sessionStorage.removeItem("applikado.auth.next");}catch{}
    navigate(next||(state.users.get(state.session)?.course?"/dashboard":"/onboarding"),{replace:true});return;
   }
+  if(state.accountError)$("#warning").textContent="Some account information is unavailable. Retry before modifying saved items or applications.";
   if(p==="opportunity"&&state.rows.length)trackRecent(id);
   if(publicResults){updateHeader();document.querySelectorAll("[data-apply]").forEach(b=>{if(state.applications.includes(b.dataset.apply)){b.disabled=true;b.textContent="Application submitted";}});document.querySelectorAll("[data-save]").forEach(b=>{const saved=state.saved.includes(b.dataset.save);b.setAttribute("aria-pressed",String(saved));const r=state.rows.find(r=>r.id===b.dataset.save);b.setAttribute("aria-label",(saved?"Unsave ":"Save ")+(r?.title||"opportunity"));});}else render();
  }catch(error){
@@ -195,8 +199,8 @@ function navigate(href,{replace=false,pop=false}={}){
  page=route.page;params=route.params;document.body.dataset.page=page;document.body.dataset.id=route.id;readFilters();
  document.title=routeTitle(page)+" | AppliKado";if($("#dialog").open)$("#dialog").close();
  document.querySelectorAll("header details[open]").forEach(d=>d.open=false);
- state.loading=true;state.rows=[];updateHeader();
- if(!keepDirectory){pageShell();window.scrollTo(0,0);}else directoryShell();
+ const cached=publicDir(page)&&catalogCache&&Date.now()-catalogCache.at<60000?catalogCache.rows:null;state.loading=!cached;state.rows=cached||[];updateHeader();
+ if(!keepDirectory){pageShell();if(!pop)window.scrollTo(0,0);}else directoryShell();
  loadRoute();
 }
 function update(f){
@@ -228,11 +232,14 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||!Object.keys(b.dataset).length)return;
  const d=b.dataset;
  if("theme" in d){const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";try{localStorage.setItem("ak.theme",dark?"dark":"light");}catch{}return;}
+ if(d.calendarExport){const r=state.rows.find(r=>r.id===d.calendarExport);if(r)downloadText(calendarFile(r),"applikado-deadline.ics","text/calendar");return;}
+ if("exportListings" in d){if(active()&&state.users.get(state.session)?.role==="editor")downloadText(listingCsv(state.rows),"applikado-listings.csv","text/csv");return;}
+ if("printResume" in d){const f=$("#resume-worksheet");if(f)downloadText(resumeHtml(Object.fromEntries(new FormData(f))),"AppliKado-Resume.html","text/html");return;}
  if(d.share){const url=new URL('/opportunity?id='+encodeURIComponent(d.share),location.origin).href;run(async()=>{if(navigator.share){await navigator.share({url});}else{await navigator.clipboard.writeText(url);toast("Link copied.");}},b);return;}
  if("preview" in d){const f=$('#edit'),data=Object.fromEntries(new FormData(f));formDialog("Listing preview",`<h2>${esc(data.title)}</h2><p>${esc(data.organization)} · ${esc(data.category)}</p><p>${formattedText(data.summary)}</p><h3>Eligibility</h3><p>${formattedText(data.audience)}</p><h3>Requirements</h3><p>${formattedText(data.details)}</p>`);return;}
 
  if("clear" in d){const f=$("#filters");for(const el of f.querySelectorAll("input,select"))if(!el.disabled)el.value=el.name==="sort"?"soon":"";update(f);return;}
- if("retry" in d){catalogCache=null;loadRoute({reloadIdentity:true});return;}
+ if("retry" in d){invalidateCatalog();loadRoute({reloadIdentity:true});return;}
  run(async()=>{
   if("google" in d){const next=safeNext(params.get("next"),location.href);if(next)sessionStorage.setItem("applikado.auth.next",next);await service.google();return;}
   if("logout" in d){await service.signOut();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
@@ -241,9 +248,10 @@ document.addEventListener("click",e=>{
   if(d.save){const enabled=!state.saved.includes(d.save);await service.save(d.save,state.session,enabled);state.saved=enabled?[...new Set([...state.saved,d.save])]:state.saved.filter(id=>id!==d.save);updateSaveButtons(d.save);toast(enabled?"Saved to your account.":"Removed from saved opportunities.");return;}
   if(d.apply){const r=state.rows.find(r=>r.id===d.apply);if(!r||closed(r.deadline))throw Error("This opportunity has closed.");if(state.applications.includes(r.id))throw Error("You have already applied for this opportunity.");formDialog("Practice application",'<p>'+esc(r.title)+' · Your response goes to the editorial team.</p><form class="stack" id="apply" data-id="'+esc(r.id)+'">'+field("Display name","name",state.users.get(state.session).name)+'<label>Why would you like to join?<textarea name="message" required minlength="10" maxlength="1800" rows="5" placeholder="Tell us about your interest in this opportunity."></textarea></label><button class="button">Submit application</button></form>');return;}
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
-  if(d.toggle){const r=state.rows.find(r=>r.id===d.toggle);const {revision,created_at,...record}=r;record.status=r.status==="draft"?"published":"draft";if(record.status==="published")record.publish_at=null;await service.listing(record,r.id,revision);catalogCache=null;await loadRoute();toast("Publication updated.");}
-  if(d.restore){const r=state.rows.find(r=>r.id===d.restore);if(!r)return;const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:null,publish_at:null},r.id,revision);catalogCache=null;await loadRoute();toast("Restored as draft.");return;}
-  if(d.revision){const v=state.history.find(v=>String(v.id)===d.revision),r=state.rows.find(r=>r.id===v?.listing_id);if(!r||!confirm("Restore this revision as a draft?"))return;const {revision,created_at,...record}=v.snapshot;await service.listing({...record,status:"draft",trashed_at:null,publish_at:null},r.id,r.revision);catalogCache=null;await loadRoute();toast("Revision restored as draft.");return;}
+  if(d.requestReview||d.approve||d.requestChanges){const id=d.requestReview||d.approve||d.requestChanges;const r=state.rows.find(r=>r.id===id&&!r.trashed_at&&r.status==="draft");if(!r)throw Error("Draft unavailable.");if(!d.requestReview&&!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");const review_state=d.requestReview?"requested":d.approve?"approved":"changes_requested";const {revision,created_at,...record}=r;await service.listing({...record,review_state},id,revision);invalidateCatalog();await loadRoute();toast("Editorial review updated.");return;}
+  if(d.toggle){const r=state.rows.find(r=>r.id===d.toggle);const {revision,created_at,...record}=r;record.status=r.status==="draft"?"published":"draft";if(record.status==="published")record.publish_at=null;await service.listing(record,r.id,revision);invalidateCatalog();await loadRoute();toast("Publication updated.");}
+  if(d.restore){const r=state.rows.find(r=>r.id===d.restore);if(!r)return;const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:null,publish_at:null},r.id,revision);invalidateCatalog();await loadRoute();toast("Restored as draft.");return;}
+  if(d.revision){const v=state.history.find(v=>String(v.id)===d.revision),r=state.rows.find(r=>r.id===v?.listing_id);if(!r||!confirm("Restore this revision as a draft?"))return;const {revision,created_at,...record}=v.snapshot;await service.listing({...record,status:"draft",review_state:r.review_state,trashed_at:null,publish_at:null},r.id,r.revision);invalidateCatalog();await loadRoute();toast("Revision restored as draft.");return;}
   if(d.delete){const r=state.rows.find(r=>r.id===d.delete);if(!r)return;formDialog("Move opportunity to trash?",`<p>${esc(r.title)} will be hidden from visitors. You can restore it later.</p><form id="trash" data-id="${esc(r.id)}"><button class="danger-button">Move to trash</button></form>`);return;}
   if(d.permanent){const r=state.rows.find(r=>r.id===d.permanent);if(!r)throw Error("Listing unavailable.");formDialog("Permanently delete opportunity?",'<p><strong>'+esc(r.title)+'</strong> will be removed from the shared database for every visitor. Saved bookmarks will be removed; submitted application records will be retained without a listing link. This cannot be undone.</p><p>To hide it temporarily, cancel and choose Unpublish instead.</p><form id="delete" data-id="'+esc(r.id)+'" data-revision="'+r.revision+'"><button class="danger-button">Permanently delete</button></form>');}
  },b);
@@ -255,8 +263,9 @@ document.addEventListener("submit",e=>{
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
+  if(f.id==="checklist"){if(!await membership("Saving a checklist"))return;try{localStorage.setItem(checklistKey(state.session,f.dataset.id),JSON.stringify(new FormData(f).getAll("done")));toast("Checklist saved on this device.");}catch{toast("Device storage unavailable.");}return;}
   if(f.id==="recovery"){await service.recovery(data.email);toast("If this account exists, check your email for a recovery link.");return;}
-  if(f.id==="reset-password"){const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));navigate("/dashboard",{replace:true});toast("Password updated.");return;}
+  if(f.id==="reset-password"){if(!recoverySession)throw Error("Request a new password recovery email first.");const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));recoverySession=false;navigate("/dashboard",{replace:true});toast("Password updated.");return;}
   if(f.id==="email"){
    const next=safeNext(params.get("next"),location.href);if(next)try{sessionStorage.setItem("applikado.auth.next",next);}catch{}
    if(e.submitter?.value==="password"){const password=new FormData(f).get("password");if(!password||password.length<8)throw Error("Enter a password with at least 8 characters.");const result=await service.password(data.email,password,data.name,page==="register");if(result.session){await loadIdentity();navigate(next||(state.users.get(state.session)?.course?"/dashboard":"/onboarding"),{replace:true});return;}f.innerHTML='<p role="status">Check your inbox to verify your email.</p>';return;}
@@ -280,7 +289,7 @@ document.addEventListener("submit",e=>{
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
   if(f.id==="edit"){
    const id=f.dataset.id||"entry-"+crypto.randomUUID(), old=state.rows.find(r=>r.id===id), revision=formRevision;
-   const {remove_media,image_alt,publish_at,reuse_media,status:ignoredStatus,...fields}=data;
+   const {remove_media,image_alt,publish_at,reuse_media,status:ignoredStatus,source_reviewed,...fields}=data;
    let paths=old?.image_paths||[];
    const files=Array.from(f.elements.namedItem("media_files")?.files||[]);
    const status=f.querySelector("#media-status");
@@ -289,17 +298,18 @@ document.addEventListener("submit",e=>{
     const prepared=await prepareImages(files);paths=[];
     for(const [i,blob] of prepared.entries()){if(status)status.textContent=`Uploading image ${i+1} of ${prepared.length}…`;paths.push(await service.uploadImage(blob));}
    }else if(remove_media==="yes")paths=[];else if(reuse_media){if(!state.rows.some(r=>r.image_paths?.includes(reuse_media)))throw Error("Choose an available library image.");paths=[reuse_media];}
-   const record={...fields,id,publish_at:publish_at?new Date(publish_at+":00+08:00").toISOString():null,tags:data.tags.split(",").map(x=>x.trim()).filter(Boolean),status:e.submitter?.value==="published"?"published":"draft"};
+   if(fields.source_url&&!officialUrl(fields.source_url))throw Error("Use an HTTPS source URL.");
+   const record={...fields,id,source_checked_at:fields.source_url&&source_reviewed==="yes"?new Date().toISOString():fields.source_url===old?.source_url?old.source_checked_at||null:null,publish_at:publish_at?new Date(publish_at+":00+08:00").toISOString():null,tags:data.tags.split(",").map(x=>x.trim()).filter(Boolean),status:e.submitter?.value==="published"?"published":"draft"};
    // Keep compatibility with 3.0 until an editor uses uploaded media.
    if(paths.length||old?.image_paths!==undefined||files.length){record.image_paths=paths;record.image_alt=paths.length?(image_alt||""):"";}
    if(status)status.textContent="Saving opportunity…";
-   await service.listing(record,id,revision);catalogCache=null;if(f.isConnected)navigate("cms.html?tab="+(record.status==="draft"?"drafts":"listings"));else toast("Opportunity saved.");return;
+   await service.listing(record,id,revision);invalidateCatalog();if(f.isConnected)navigate("cms.html?tab="+(record.status==="draft"?"drafts":"listings"));else toast("Opportunity saved.");return;
   }
-  if(f.id==="trash"){const r=state.rows.find(r=>r.id===f.dataset.id);if(!r)throw Error("Listing unavailable.");const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:new Date().toISOString()},r.id,revision);catalogCache=null;$("#dialog").close();navigate("/cms?tab=trash");toast("Moved to trash.");return;}
-  if(f.id==="bulk-listings"){const ids=new FormData(f).getAll("selected");if(!ids.length)throw Error("Select at least one listing.");if(!confirm(`Apply ${data.operation} to ${ids.length} listings?`))return;let completed=0;try{for(const id of ids){const r=state.rows.find(r=>r.id===id&&!r.trashed_at);if(!r)continue;const {revision,created_at,...record}=r;await service.listing({...record,status:data.operation==="publish"?"published":"draft",...(data.operation==="trash"?{trashed_at:new Date().toISOString()}:{}),...(data.operation==="publish"?{publish_at:null}:{})},r.id,revision);completed++;}}finally{catalogCache=null;await loadRoute();toast(`${completed} listing changes saved.`);}return;}
-  if(f.id==="delete"){await service.listing(null,f.dataset.id,Number(f.dataset.revision));catalogCache=null;state.saved=state.saved.filter(id=>id!==f.dataset.id);state.applicationRecords=(state.applicationRecords||[]).map(a=>a.listing_id===f.dataset.id?{...a,listing_id:null}:a);$("#dialog").close();navigate("/cms?tab=listings");toast("Opportunity permanently deleted.");return;}
+  if(f.id==="trash"){const r=state.rows.find(r=>r.id===f.dataset.id);if(!r)throw Error("Listing unavailable.");const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:new Date().toISOString()},r.id,revision);invalidateCatalog();$("#dialog").close();navigate("/cms?tab=trash");toast("Moved to trash.");return;}
+  if(f.id==="bulk-listings"){const ids=new FormData(f).getAll("selected");if(!ids.length)throw Error("Select at least one listing.");if(!confirm(`Apply ${data.operation} to ${ids.length} listings?`))return;let completed=0;try{for(const id of ids){const r=state.rows.find(r=>r.id===id&&!r.trashed_at);if(!r)continue;const {revision,created_at,...record}=r;await service.listing({...record,status:data.operation==="publish"?"published":"draft",...(data.operation==="trash"?{trashed_at:new Date().toISOString()}:{}),...(data.operation==="publish"?{publish_at:null}:{})},r.id,revision);completed++;}}finally{invalidateCatalog();await loadRoute();toast(`${completed} listing changes saved.`);}return;}
+  if(f.id==="delete"){await service.listing(null,f.dataset.id,Number(f.dataset.revision));invalidateCatalog();state.saved=state.saved.filter(id=>id!==f.dataset.id);state.applicationRecords=(state.applicationRecords||[]).map(a=>a.listing_id===f.dataset.id?{...a,listing_id:null}:a);$("#dialog").close();navigate("/cms?tab=listings");toast("Opportunity permanently deleted.");return;}
   else if(f.dataset.review)await service.review(f.dataset.review,data.status);
-  else if(f.dataset.user)await service.user(f.dataset.user,data.role,data.active==="yes");
+  else if(f.dataset.user){if(!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");await service.user(f.dataset.user,data.role,data.active==="yes");}
   else if(f.dataset.media){await service.values([{kind:"media",id:f.dataset.media,value:data.description}]);Object.assign(state,await service.site());}
   else if(f.id==="settings"){await service.values(["edition","intro"].map(id=>({kind:"setting",id,value:data[id]})));Object.assign(state,await service.site());}
   else return;await loadRoute();toast("Changes saved.");
@@ -309,7 +319,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch
 window.addEventListener("popstate",()=>navigate(location.href,{pop:true}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("header details[open]").forEach(d=>d.open=false);});
 window.addEventListener("pageshow",e=>{if(e.persisted)loadRoute({reloadIdentity:true});});
-service.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){setTimeout(()=>navigate("/reset-password",{replace:true}),0);return;}if(["SIGNED_OUT","SIGNED_IN","USER_UPDATED"].includes(event)&&(session?.user.id||"")!==state.session){setTimeout(()=>{if((session?.user.id||"")!==state.session){Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountName:"",accountEmail:"",authState:"pending"});updateHeader();loadRoute({reloadIdentity:true});}},0);}});
+service.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoverySession=true;setTimeout(()=>navigate("/reset-password",{replace:true}),0);return;}if(["SIGNED_OUT","SIGNED_IN","USER_UPDATED"].includes(event)&&(session?.user.id||"")!==state.session){setTimeout(()=>{if((session?.user.id||"")!==state.session){Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountName:"",accountEmail:"",authState:"pending"});updateHeader();loadRoute({reloadIdentity:true});}},0);}});
 try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")||"light";}catch{}
 const authFailure=new URLSearchParams(location.hash.slice(1));if(authFailure.has("error_code")){history.replaceState(null,"","/login");page="login";params=new URLSearchParams();document.body.dataset.page=page;document.body.dataset.id="";}
 // Resolve the URL and paint the proper shell, even on a direct deep link.

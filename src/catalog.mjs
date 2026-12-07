@@ -157,3 +157,6 @@ export function listingGallery(r) {
  const rest=(r.image_paths||[]).slice(1);
  return rest.length ? `<section class="listing-gallery" aria-label="More opportunity images"><div>${rest.map((path,i)=>`<button class="image-zoom" type="button" aria-label="Enlarge image ${i+1}">${uploadedPhoto(path,r.title+" — additional image "+(i+1),r.image)}</button>`).join("")}</div></section>` : "";
 }
+
+export const publicListing=(r,now=Date.now())=>r.status==="published"&&!r.trashed_at&&(!r.publish_at||Date.parse(r.publish_at)<=now);
+export function officialUrl(value){try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}

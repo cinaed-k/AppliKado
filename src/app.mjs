@@ -77,7 +77,7 @@ function render() {
   else if(page==="organizations")main.innerHTML=organizationPage(s.rows.filter(r=>r.status==="published"),params.get("name"));
   else if(["privacy","terms"].includes(page))main.innerHTML=policyPage(page);
   else if(page==="not-found")main.innerHTML='<section class="wrap page"><h1>Page not found</h1><a href="/explore">Explore opportunities</a></section>';
-  else if(["match","notifications","onboarding","forgot-password","reset-password"].includes(page))main.innerHTML='<section class="wrap page"><h1>Online edition required</h1><p>Use the Supabase-connected website for this feature.</p></section>';
+  else if(["match","notifications","onboarding","forgot-password","reset-password","toolkit"].includes(page))main.innerHTML='<section class="wrap page"><h1>Online edition required</h1><p>Use the Supabase-connected website for this feature.</p></section>';
   else main.innerHTML = info(page==="profile"?"login":page, s);
   rewriteLinks(document);
 }

@@ -1,5 +1,5 @@
 import {
-  categories,
+  categories, publicListing, officialUrl,
   photo, listingPhoto, listingAlt, listingGallery,
   brand,
   bookmark,
@@ -33,7 +33,7 @@ export function header(s) {
   const mobile=signed?`${s.online?`<a href="dashboard.html"${current("dashboard")}>Dashboard</a>`:""}<a href="profile.html"${current("profile")}>${esc(name)} · My profile</a>${s.online?`<a href="applications.html"${current("applications")}>My applications</a>`:""}${savedMenu}${s.online?'<a href="/match">AppliMatch</a><a href="/notifications">Notifications</a>':""}${editor}${retry}<button type="button" data-logout>Sign out</button>`:pending?'<span class="nav-mobile-pending">Checking account…</span>':uncertain?'<button data-retry>Retry account</button>':guest;
   return `<div class="bar wrap">${brand}<nav aria-label="Primary">${links}</nav><div class="account" aria-busy="${pending&&!signed}">${us}</div>${showSaved?`<a class="mobile-saved" href="saved.html" aria-label="Saved opportunities"${current("saved")}>${bookmark}</a>`:""}<details class="mobilemenu"><summary aria-label="Open navigation"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><div class="nav-dropdown">${links}<div class="mobile-account">${mobile}</div></div></details></div>`;
 }
-export const footer = `<div class="wrap foot"><div>${brand}<p>Built by QCU computer science students.<br>Made for students like us.</p></div><div><h2>Discover</h2><a href="explore.html">All opportunities</a><a href="deadlines.html">Upcoming deadlines</a><a href="resources.html">Student resources</a><a href="/calendar">Calendar</a><a href="/organizations">Organizations</a></div><div><h2>AppliKado</h2><a href="about.html">About us</a><a href="faq.html">FAQs</a><a href="contact.html">Contact</a><a href="/contact?suggest=1">Suggest an opportunity</a><a href="cms.html">Editorial desk</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><button type="button" data-theme>Toggle appearance</button></div></div><div class="wrap colophon">Academic demonstration · QCU · BS Computer Science · SBCS1A. Sample opportunities are fictional.</div>`;
+export const footer = `<div class="wrap foot"><div>${brand}<p>Built by QCU computer science students.<br>Made for students like us.</p></div><div><h2>Discover</h2><a href="explore.html">All opportunities</a><a href="deadlines.html">Upcoming deadlines</a><a href="resources.html">Student resources</a><a href="/toolkit">Application toolkit</a><a href="/calendar">Calendar</a><a href="/organizations">Organizations</a></div><div><h2>AppliKado</h2><a href="about.html">About us</a><a href="faq.html">FAQs</a><a href="contact.html">Contact</a><a href="/contact?suggest=1">Suggest an opportunity</a><a href="cms.html">Editorial desk</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><button type="button" data-theme>Toggle appearance</button></div></div><div class="wrap colophon">Academic demonstration · QCU · BS Computer Science · SBCS1A. Sample opportunities are fictional.</div>`;
 const saveButton = (r, s) =>
   `<button class="save" data-save="${esc(r.id)}" aria-pressed="${(Boolean(s.session) && s.saved.includes(r.id))}" aria-label="${(Boolean(s.session) && s.saved.includes(r.id)) ? "Unsave" : "Save"} ${esc(r.title)}">${bookmark}</button>`;
 function feature(r, s) {
@@ -57,7 +57,7 @@ export function guestGate(title="Your saved opportunities", description="Sign in
 }
 export function directoryRows(page,s) {
  const cat=categories.find(c=>c[0]===page);
- return s.rows.filter(r=>r.status==="published"&&(!cat||r.category===cat[2])&&(page!=="saved"||(Boolean(s.session)&&s.saved.includes(r.id))));
+ return s.rows.filter(r=>publicListing(r)&&(!cat||r.category===cat[2])&&(page!=="saved"||(Boolean(s.session)&&s.saved.includes(r.id))));
 }
 export function results(rows, s) {
   return rows
@@ -105,10 +105,10 @@ export function resultBody(rows, s, saved) {
   return `<p class="counter" role="status">${rows.length} ${rows.length === 1 ? "opportunity" : "opportunities"}</p>${rows.length ? results(rows, s) : emptyState(saved ? "Your shortlist is empty here." : "No matches here.", "Try another search or browse the full directory.")}`;
 }
 export function detail(id, s) {
-  const r = s.rows.find((r) => r.id === id && r.status === "published");
+  const r = s.rows.find((r) => r.id === id && publicListing(r));
   if (!r)
     return `<section class="wrap page">${emptyState("Listing unavailable", "This link may refer to a draft, a removed listing or an invalid address.")}</section>`;
-  return `<section class="wrap page"><a class="back" href="explore.html">← Explore opportunities</a><div class="detailgrid"><div>${sectionTitle(r.category, r.title)}<p class="org"><a href="/organizations?name=${encodeURIComponent(r.organization)}">${esc(r.organization)}</a> · ${esc(r.location)}</p><p class="lead">${formattedText(r.summary)}</p><div class="actions"><button class="button" data-apply="${esc(id)}" ${closed(r.deadline)||s.applications?.includes(id) ? "disabled" : ""}>${s.applications?.includes(id)?"Application submitted":closed(r.deadline) ? "Demo deadline passed" : "Try application"} <span class="arrow" aria-hidden="true"></span></button>${saveButton(r, s)}${s.online?`<button data-share="${esc(id)}">Share</button><button data-report="${esc(id)}">Report</button>`:""}</div><p class="note">Fictional opportunity · Practice applications stay in this browser.</p></div><div class="detailphoto">${s.online?'<button class="image-zoom" type="button" aria-label="Enlarge cover photo">':""}${listingPhoto(r, listingAlt(r,s.media), true)}${s.online?"</button>":""}</div></div>${listingGallery(r)}<dl class="facts">${[
+  return `<section class="wrap page"><a class="back" href="explore.html">← Explore opportunities</a><div class="detailgrid"><div>${sectionTitle(r.category, r.title)}<p class="org"><a href="/organizations?name=${encodeURIComponent(r.organization)}">${esc(r.organization)}</a> · ${esc(r.location)}</p><p class="lead">${formattedText(r.summary)}</p><div class="actions"><button class="button" data-apply="${esc(id)}" ${closed(r.deadline)||s.applications?.includes(id) ? "disabled" : ""}>${s.applications?.includes(id)?"Application submitted":closed(r.deadline) ? "Demo deadline passed" : "Try application"} <span class="arrow" aria-hidden="true"></span></button>${saveButton(r, s)}${s.online?`<button data-share="${esc(id)}">Share</button><button data-report="${esc(id)}">Report</button>`:""}</div><p class="note">Fictional opportunity · Practice applications stay in this browser.</p></div><div class="detailphoto">${s.online?'<button class="image-zoom" type="button" aria-label="Enlarge cover photo">':""}${listingPhoto(r, listingAlt(r,s.media), true)}${s.online?"</button>":""}</div></div>${listingGallery(r)}${s.online?`<div class="listing-tools"><button data-calendar-export="${esc(r.id)}">Add to calendar</button><a href="/toolkit?id=${encodeURIComponent(r.id)}">Application checklist</a>${officialUrl(r.source_url)?`<a href="${esc(officialUrl(r.source_url))}" target="_blank" rel="noopener noreferrer">Organizer source ↗</a><small>${r.source_checked_at?"Source checked by an editor; confirm details independently.":"Source not yet checked."}</small>`:""}</div>`:""}<dl class="facts">${[
     ["Eligibility", r.audience],
     ["Benefits", r.benefits],
     ["Application requirements", r.details],

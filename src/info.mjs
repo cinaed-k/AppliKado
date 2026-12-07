@@ -25,7 +25,7 @@ export function info(page, s) {
       ["04","Prepare for an interview","Research the organizer, practise introducing yourself, and prepare examples of your teamwork, problem-solving and willingness to learn."],
       ["05","Organize your deadlines","Set aside time before the closing date to complete requirements, review your answers and submit. Check the deadlines page for upcoming listings."],
       ["06","Verify before applying","Check the organizer’s official website, confirm the deadline and be cautious of unexpected fees or requests for sensitive personal information."]
-    ].map(([n,t,d])=>`<article><span class="guide-no">${n}</span><h2>${t}</h2><p>${d}</p></article>`).join("")}</div><div class="project-note"><h2>Application checklist</h2><ul class="guide-checklist"><li>Confirm eligibility and requirements.</li><li>Prepare and proofread your documents.</li><li>Verify the organizer and application channel.</li><li>Submit before the deadline and keep a copy.</li></ul>${btn("deadlines.html","View upcoming deadlines")}</div>`;
+    ].map(([n,t,d])=>`<article><span class="guide-no">${n}</span><h2>${t}</h2><p>${d}</p></article>`).join("")}</div><div class="project-note"><h2>Application checklist</h2><ul class="guide-checklist"><li>Confirm eligibility and requirements.</li><li>Prepare and proofread your documents.</li><li>Verify the organizer and application channel.</li><li>Submit before the deadline and keep a copy.</li></ul>${btn("deadlines.html","View upcoming deadlines")} <a class="textlink" href="/toolkit">Open application toolkit →</a></div>`;
   if (page === "deadlines") body=deadlineContent(s);
   if (page === "faq")
     body = sectionTitle("Student guide", "Frequently asked questions") + [
