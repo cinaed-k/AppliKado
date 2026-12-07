@@ -21,7 +21,7 @@ test('nav removes redundant categories and keeps Explore active on category and 
  for(const route of ['deadlines','resources','about']){assert.match(header(base),new RegExp(route+'\\.html'));assert.match(footer,new RegExp(route+'\\.html'));assert.equal(parseRoute('/'+route).page,route);assert.equal(parseRoute('/'+route+'.html').href,'/'+route);assert.ok(routeTitle(route));}
 });
 test('About and resources provide student context without claiming institutional endorsement',()=>{
- const about=info('about',base);for(const term of ['Quezon City University','SBCS1A','Computer Science','not an official QCU service','fictional','Illustrative student photography'])assert.ok(about.includes(term));
+ const about=info('about',base);assert.doesNotMatch(about,/<figcaption/);assert.match(about,/alt="Illustrative photograph/);for(const term of ['Quezon City University','SBCS1A','Computer Science','not an official QCU service','fictional','Stock photography is illustrative'])assert.ok(about.includes(term));
  const resources=info('resources',base);for(const term of ['résumé','interview','Application checklist','Verify before applying'])assert.ok(resources.includes(term));
  assert.match(info('faq',base),/available when you sign in on another device/);assert.match(info('faq',{...base,online:false}),/stored in this browser/);
 });

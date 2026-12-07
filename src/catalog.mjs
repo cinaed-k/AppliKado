@@ -155,5 +155,5 @@ export function listingPhoto(r, alt="", eager=false) {
 export function listingAlt(r, descriptions=media) { return r.image_paths?.length ? (r.image_alt || "Cover image for "+r.title) : (descriptions[r.image] || media[r.image]); }
 export function listingGallery(r) {
  const rest=(r.image_paths||[]).slice(1);
- return rest.length ? `<section class="listing-gallery" aria-label="More opportunity images"><h2>More images</h2><div>${rest.map((path,i)=>uploadedPhoto(path,r.title+" — additional image "+(i+1),r.image)).join("")}</div></section>` : "";
+ return rest.length ? `<section class="listing-gallery" aria-label="More opportunity images"><div>${rest.map((path,i)=>uploadedPhoto(path,r.title+" — additional image "+(i+1),r.image)).join("")}</div></section>` : "";
 }
