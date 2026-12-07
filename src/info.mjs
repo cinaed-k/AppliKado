@@ -1,0 +1,71 @@
+import { btn, esc, photo, sectionTitle, option, closed, prettyDate, url, listingPhoto } from "./catalog.mjs";
+export const field = (
+  label,
+  name,
+  value = "",
+  type = "text",
+  required = true,
+) =>
+  `<label>${esc(label)}<input name="${name}" type="${type}" maxlength="160" ${required ? "required" : ""} value="${esc(value)}"></label>`;
+export const area = (label, name, value = "") =>
+  `<label>${esc(label)}<textarea name="${name}" required maxlength="1800" rows="3">${esc(value)}</textarea></label>`;
+export function info(page, s) {
+  let body = "";
+  if (page === "about")
+    body = `<div class="about-hero"><div><p class="eyebrow">From students, for students</p><h1>Opportunity should be easier to find.</h1><p class="lead">We’re a group of Computer Science students from Quezon City University, section SBCS1A. We created AppliKado as an academic project, inspired by a challenge we understand as students ourselves: finding opportunities beyond the classroom.</p><p>From scholarships and internships to competitions, webinars and free courses, valuable opportunities are often scattered across different websites and social media posts. AppliKado brings them together in one place so students can spend less time searching and more time preparing for what comes next.</p><div class="actions">${btn("explore.html", "Explore opportunities")}<a class="textlink" href="resources.html">Student resources →</a></div></div><figure class="about-image">${photo("studio", "Illustrative photograph of students working together", true)}<figcaption>Illustrative student photography</figcaption></figure></div>
+    <div class="about-team"><div><p class="eyebrow">The people behind AppliKado</p><h2>Built at QCU.</h2><p>Quezon City University · BS Computer Science · SBCS1A</p></div><p>As a team, we wanted to use what we are learning in computer science to build something meaningful for fellow Filipino students. AppliKado is our way of turning classroom knowledge into a practical idea that supports student growth, access to information and career readiness.</p></div>
+    <section class="about-values"><p class="eyebrow">What drives us</p><h2>Small steps. Bigger possibilities.</h2><div class="guide-grid"><article><span class="guide-no">01</span><h3>Access</h3><p>Make opportunities easier to discover, regardless of a student’s background or connections.</p></article><article><span class="guide-no">02</span><h3>Confidence</h3><p>Help students understand eligibility, requirements and deadlines before taking the next step.</p></article><article><span class="guide-no">03</span><h3>Growth</h3><p>Encourage students to explore new interests, develop skills and build experience beyond the classroom.</p></article></div></section>
+    <aside class="project-note"><h2>About this academic project</h2><p>AppliKado is a student-developed academic demonstration, not an official QCU service or a partner of the organizations shown. Sample opportunities are fictional, and practice applications are not sent to real organizations. ${s.online?"The editorial team manages the shared directory.":"The offline edition stores demonstration changes in your browser."}</p><a class="textlink" href="contact.html">Share feedback with the team →</a></aside>`;
+  if (page === "resources")
+    body = `${sectionTitle("Student toolkit", "Prepare for your next opportunity.")}<p class="lead">A practical guide for Filipino students applying for scholarships, internships and other learning experiences.</p><div class="guide-grid resource-grid">${[
+      ["01","Build your first résumé","Keep it to one page if possible. Include your education, relevant skills, class projects, achievements and a professional email address. Tailor it to the opportunity."],
+      ["02","Prepare your requirements","Read the eligibility criteria first. Keep copies of your résumé, portfolio and academic records ready when required. Share sensitive records only through verified official channels."],
+      ["03","Write a strong application","Explain why you are interested, what you can contribute and what you hope to learn. Use specific examples from class, projects or volunteer work."],
+      ["04","Prepare for an interview","Research the organizer, practise introducing yourself, and prepare examples of your teamwork, problem-solving and willingness to learn."],
+      ["05","Organize your deadlines","Set aside time before the closing date to complete requirements, review your answers and submit. Check the deadlines page for upcoming listings."],
+      ["06","Verify before applying","Check the organizer’s official website, confirm the deadline and be cautious of unexpected fees or requests for sensitive personal information."]
+    ].map(([n,t,d])=>`<article><span class="guide-no">${n}</span><h2>${t}</h2><p>${d}</p></article>`).join("")}</div><div class="project-note"><h2>Application checklist</h2><ul class="guide-checklist"><li>Confirm eligibility and requirements.</li><li>Prepare and proofread your documents.</li><li>Verify the organizer and application channel.</li><li>Submit before the deadline and keep a copy.</li></ul>${btn("deadlines.html","View upcoming deadlines")}</div>`;
+  if (page === "deadlines") body=deadlineContent(s);
+  if (page === "faq")
+    body = sectionTitle("Student guide", "Frequently asked questions") + [
+      ["What is AppliKado?","A student-developed academic opportunity directory by QCU Computer Science students, section SBCS1A."],
+      ["Do I need an account?","Anyone can browse opportunities and resources. Sign in or create an account to save listings, submit practice applications or contact the editorial team."],
+      ["Are these real opportunities?","The sample listings are fictional. Practice applications do not reach real organizations. Always verify actual opportunities on the organizer’s official website."],
+      ["Where is my shortlist stored?",s.online?"Your shortlist is linked to your account and available when you sign in on another device.":"Your demo persona’s shortlist is stored in this browser."],
+      ["How do deadlines work?","Sample deadlines close at 11:59 PM Philippine time on the stated date. The deadlines page shows published opportunities that have not closed."],
+      ["Who can publish an opportunity?",s.online?"Only authorized active editors can create, edit and publish listings.":"The editor demo persona can manage listings in this browser."],
+      ["How can I share feedback?","Use the Contact page to send a message to the editorial team after signing in."]
+    ].map(([q,a])=>`<details class="question"><summary>${q}</summary><p>${a}</p></details>`).join("");
+  if (page === "contact")
+    body =
+      sectionTitle("Contact", "Leave a demo message.") +
+      `<p>Try the contact workflow using fictional details. An editor can review your message in this browser. No email is sent.</p><form class="stack" id="contact">${field("Demo nickname", "name")}${field("Subject", "title")}${area("Message", "message")}<button class="button">Save demo message</button></form>`;
+  if (page === "register")
+    body =
+      sectionTitle("Demo registration", "Create a student persona.") +
+      `<p>Use a made-up nickname. Your demo profile exists only in this browser.</p><form class="stack" id="register">${field("Demo nickname", "name")}<button class="button">Create demo profile</button></form><p><a href="login.html">Choose an existing persona</a></p>`;
+  if (page === "login") {
+    body =
+      sectionTitle("Demo login", "Choose a persona.") +
+      `<p>Student and editor roles simulate classroom workflows. Anyone using this browser can switch roles.</p>`;
+    if (s.session)
+      body += `<p>Current persona: <strong>${esc(s.users.get(s.session).name)}</strong>. <button data-logout>Sign out</button></p>`;
+    body += `<form class="stack" id="login"><label>Demo persona<select name="persona">${[
+      ...s.users.values(),
+    ]
+      .filter((p) => p.active)
+      .map((p) => option(p.id, p.name + " · " + p.role, s.session))
+      .join(
+        "",
+      )}</select></label><button class="button">Enter demo</button></form><p><a href="register.html">Create a student persona</a></p>`;
+  }
+  return `<section class="wrap page prose">${body}</section>`;
+}
+
+export function upcomingRows(rows){return rows.filter(r=>r.status==="published"&&!closed(r.deadline)).sort((a,b)=>a.deadline.localeCompare(b.deadline)||a.title.localeCompare(b.title));}
+export function deadlineContent(s){
+ const rows=upcomingRows(s.rows||[]),groups=new Map();
+ for(const r of rows){const key=r.deadline.slice(0,7);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
+ const content=s.loading?'<div class="deadline-loading" role="status">Loading upcoming deadlines…</div>':rows.length?[...groups].map(([month,items])=>`<section class="deadline-group"><h2>${new Intl.DateTimeFormat("en-PH",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(month+"-01T00:00:00Z"))}</h2><div class="deadline-list">${items.map(r=>`<article class="deadline-item"><div class="deadline-date"><strong>${esc(r.deadline.slice(-2))}</strong><span>${esc(prettyDate(r.deadline))}</span></div><div class="deadline-photo">${listingPhoto(r,"")}</div><div><p class="label">${esc(r.category)} · ${esc(r.organization)}</p><h3><a href="${url(r.id)}">${esc(r.title)}</a></h3><p>${esc(r.location)}</p></div><a class="deadline-link" href="${url(r.id)}">View details <span aria-hidden="true">→</span></a></article>`).join("")}</div></section>`).join(""):'<div class="empty"><h2>No upcoming deadlines yet.</h2><p>Check back as new opportunities are published.</p>'+btn("explore.html","Explore all listings")+'</div>';
+ return sectionTitle("Plan ahead","Upcoming deadlines")+'<p class="lead">Keep track of open opportunities, ordered by closing date. All sample deadlines use Philippine time.</p><div class="deadline-summary"><span>'+ (s.loading?"Checking the directory…":rows.length+" open "+(rows.length===1?"opportunity":"opportunities"))+'</span><a href="resources.html">Application tips →</a></div><div id="deadline-results" aria-busy="'+Boolean(s.loading)+'">'+content+'</div>';
+}

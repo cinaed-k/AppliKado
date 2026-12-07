@@ -1,0 +1,22 @@
+// All routes are virtual: one index.html serves the application.
+import {categories} from './catalog.mjs';
+export const routePages=['index','explore',...categories.map(c=>c[0]),'opportunity','saved','about','resources','deadlines','faq','contact','login','register','profile','cms'];
+export function parseRoute(input,base='https://applikado.invalid/'){
+ try{
+  const u=new URL(input,base);if(u.origin!==new URL(base).origin)return null;
+  const slug=u.pathname.replace(/^\//,'').replace(/\/$/,'').replace(/\.html$/,'');
+  if(slug.includes('/'))return null;
+  const params=new URLSearchParams(u.search);let page=slug||'index',id='';
+  if(/^listing-[a-z0-9-]+$/.test(page)){id=page.slice(8);page='opportunity';params.set('id',id);}
+  if(!routePages.includes(page))return null;
+  if(page==='opportunity')id=params.get('id')||'';
+  return {page,id,params,href:(page==='index'?'/':'/'+page)+(params.size?'?'+params:'')+u.hash};
+ }catch{return null;}
+}
+export const routeTitle=p=>categories.find(c=>c[0]===p)?.[1]||({index:'Find your next opportunity',explore:'Explore opportunities',saved:'Saved opportunities',opportunity:'Opportunity details',login:'Sign in',register:'Create an account',profile:'Your profile',cms:'Editorial desk',contact:'Contact',about:'About us',resources:'Student resources',deadlines:'Upcoming deadlines',faq:'FAQs'}[p]);
+export function rewriteLinks(root,base=document.baseURI){
+ for(const a of root.querySelectorAll('a[href]')){
+  const href=a.getAttribute('href');if(!href||href.startsWith('#')||a.hasAttribute('download'))continue;
+  const route=parseRoute(href,base);if(route)a.setAttribute('href',route.href);
+ }
+}

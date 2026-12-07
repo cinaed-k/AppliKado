@@ -1,0 +1,17 @@
+# Bundled photographs and type
+
+These are illustrative stock photographs. The people pictured do not represent fictional applicants, grantees or partners. Images are resized to WebP and served locally. The [Pexels License](https://www.pexels.com/license/) permits use and modification under its conditions.
+
+| File | Photographer | Source |
+| --- | --- | --- |
+| campus.webp | Zen Chung | https://www.pexels.com/photo/5538614/ |
+| corridor.webp | Zen Chung | https://www.pexels.com/photo/5538600/ |
+| notebook.webp | Zen Chung | https://www.pexels.com/photo/5538327/ |
+| terrace.webp | Zen Chung | https://www.pexels.com/photo/5538589/ |
+| studio.webp | Kampus Production | https://www.pexels.com/photo/5940844/ |
+| workshop.webp | Kampus Production | https://www.pexels.com/photo/5940827/ |
+| mangrove.webp | Teofilo Narvaez | https://www.pexels.com/photo/13710992/ |
+| swatches.webp | Noemí Jiménez | https://www.pexels.com/photo/37663439/ |
+| circuits.webp | Chengxin Zhao | https://www.pexels.com/photo/15470540/ |
+
+Barlow Condensed and DM Sans were distributed through Fontsource. The two SIL Open Font License texts are included in src/fonts and dist/fonts. AppliKado’s wordmark and A-and-checkmark graphic are original to this project.
