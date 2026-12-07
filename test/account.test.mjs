@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {dashboard,profilePage,recommendations,applicationsPage,dashboardStats} from '../src/account.mjs';
+import {parseRoute} from '../src/router.mjs';
+import {editorForm,cms} from '../src/admin.mjs';
+const seed=JSON.parse(readFileSync(new URL('../src/opportunities.json',import.meta.url),'utf8'));
+const rows=seed.slice(0,4).map((r,i)=>({...r,deadline:`2099-01-0${i+1}`,status:'published'}));
+const user={id:'uid',name:'Test Student',role:'student',active:true,interests:[rows[1].category]};
+const base={online:true,users:new Map([['uid',user]]),session:'uid',rows,saved:[rows[0].id],applications:[],applicationRecords:[],recent:[rows[2].id]};
+test('student dashboard includes actual sections, personalized name and no editor tools for students',()=>{const html=dashboard(base);assert.match(html,/Welcome back, Test!/);assert.match(html,/Recent applications/);assert.match(html,/Saved deadlines/);assert.match(html,/Recently viewed/);assert.doesNotMatch(html,/Editorial desk/);assert.match(dashboard({...base,users:new Map([['uid',{...user,role:'editor'}]])}),/Editorial desk/);});
+test('pending account metrics use placeholders; guest dashboard is gated',()=>{assert.match(dashboardStats({...base,accountLoading:true}),/—/);assert.match(dashboard({...base,session:''}),/Sign in/);});
+test('recommendations filter drafts, expired listings, and saved or applied opportunities',()=>{const more=[...rows,{...rows[0],id:'expired',deadline:'2000-01-01'},{...rows[1],id:'draft',status:'draft'}];const result=recommendations(more,user,[rows[0].id],[rows[2].id]);assert.deepEqual(new Set(result.map(r=>r.id)),new Set([rows[1].id,rows[3].id]));});
+test('profile form escapes input and has no editable role or active field',()=>{const html=profilePage({...base,users:new Map([['uid',{...user,name:'<script>'}]])});assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/name="role"|name="active"/);assert.match(html,/name="interests"/);});
+test('application status reflects actual review vocabulary and deleted listing stays in history',()=>{const html=applicationsPage({...base,applicationRecords:[{title:'Past listing',date:'2026-12-07T00:00:00Z',status:'Returned',listing_id:null}]});assert.match(html,/Returned/);assert.match(html,/Listing no longer available/);assert.match(html,/practice applications/);});
+test('dashboard routes and deletion controls available in both list and edit form',()=>{assert.equal(parseRoute('/dashboard').page,'dashboard');assert.equal(parseRoute('/applications.html').href,'/applications');assert.match(editorForm(rows[0],true),/data-delete=/);assert.match(cms({...base,users:new Map([['uid',{...user,role:'editor'}]]),submissions:[]},new URLSearchParams('tab=listings')),/danger-button/);});
+test('migration limits self-editing to nonprivileged profile fields and uses authenticated caller',()=>{const sql=readFileSync(new URL('../supabase/migrations/202612070003_student_profiles.sql',import.meta.url),'utf8');assert.match(sql,/where id=auth.uid\(\) and active/);assert.match(sql,/revoke all on function.*from public,anon,authenticated/);assert.match(sql,/grant execute.*to authenticated/);assert.doesNotMatch(sql,/set role|set active|drop table/i);});

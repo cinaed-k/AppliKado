@@ -12,14 +12,14 @@ export function connect(url,key) {
   const {session}=checked(await db.auth.getSession());
   const id=session?.user.id||"";
   onSession(session?.user||null);
-  if(!id)return {session:"",users:new Map(),saved:[],applications:[]};
+  if(!id)return {session:"",users:new Map(),saved:[],applications:[],applicationRecords:[]};
   const profile=checked(await db.from("ak_profiles").select("*").eq("id",id).maybeSingle());
   onProfile({session:id,users:new Map(profile?[[id,profile]]:[])});
   const [saved,applications]=profile?.active?await Promise.all([
    pages(()=>db.from("ak_saved").select("listing_id").eq("user_id",id).order("listing_id")),
-   pages(()=>db.from("ak_submissions").select("listing_id").eq("user_id",id).eq("kind","Practice application").order("id"))
+   pages(()=>db.from("ak_submissions").select("id,listing_id,title,status,date").eq("user_id",id).eq("kind","Practice application").order("date",{ascending:false}).order("id"))
   ]):[[],[]];
-  return {session:id,users:new Map(profile?[[id,profile]]:[]),saved:saved.map(r=>r.listing_id),applications:applications.map(r=>r.listing_id)};
+  return {session:id,users:new Map(profile?[[id,profile]]:[]),saved:saved.map(r=>r.listing_id),applications:applications.map(r=>r.listing_id).filter(Boolean),applicationRecords:applications};
  }
  async function catalog(page,auth,id){
   const cat=categories.find(c=>c[0]===page);
@@ -51,6 +51,7 @@ export function connect(url,key) {
   if(!changed.length)throw Error("Another editor changed this listing. Reload before saving.");
  }
  return {identity,catalog,site,editorial,listing,auth:db.auth,
+  async updateProfile(data){const row=checked(await db.rpc("ak_update_my_profile",data));const profile=Array.isArray(row)?row[0]:row;if(!profile?.id)throw Error("Profile update did not return an account.");return profile;},
   async uploadImage(blob){
    if(blob.type!=="image/webp"||blob.size<1||blob.size>MAX_MEDIA_BYTES)throw Error("Invalid image size or format.");
    const path=crypto.randomUUID()+".webp";
