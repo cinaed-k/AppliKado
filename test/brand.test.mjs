@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {brand} from '../src/catalog.mjs';
+import {footer,header} from '../src/public.mjs';
+import {defaults,media} from '../src/catalog.mjs';
+const read=(name)=>readFileSync(new URL('../'+name,import.meta.url));
+test('shared navigation and footer use supplied artwork with accessible home link',()=>{assert.match(brand,/aria-label="AppliKado home"/);for(const name of ['primary','dark','monochrome']){assert.match(brand,new RegExp('media/brand-'+name+'\\.webp'));assert.equal(read('src/media/brand-'+name+'.webp').subarray(8,12).toString(),'WEBP');}assert.ok(footer.includes(brand));assert.ok(header({session:'',users:new Map(),settings:defaults,media,authState:'guest'}).includes(brand));assert.doesNotMatch(brand,/class="mark"/);});
+test('favicon and PWA images have expected dimensions',()=>{const manifest=JSON.parse(read('src/manifest.webmanifest'));for(const [name,size] of [['favicon.png',64],['app-192.png',192],['app-512.png',512]]){const png=read('src/media/'+name);assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);}assert.ok(manifest.icons.every(i=>read('src'+i.src).length>0));for(const template of ['src/render.mjs','online/build.mjs'])assert.match(read(template).toString(),/href="media\/favicon\.png"/);});
+test('logo changes theme without changing navigation slot',()=>{const css=read('src/styles.css').toString();assert.match(css,/html\[data-theme=dark\] \.brand \.brand-logo--dark,footer \.brand \.brand-logo--dark\{display:block\}/);assert.match(css,/@media print/);assert.match(css,/object-fit:contain;object-position:left center/);});

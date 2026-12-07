@@ -3,7 +3,7 @@ import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,form
 import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
 import {connect} from "./backend.mjs";
 import {esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl} from "../src/catalog.mjs";
-import {home,homeFeatured,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
+import {home,homeFeatured,homeAccountAction,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
 import {info,field,area} from "../src/info.mjs";
 import {cms} from "../src/admin.mjs";
 import {validateForm,authError,safeNext} from "../src/validation.mjs";
@@ -30,6 +30,7 @@ const currentUrl=()=>location.pathname+location.search;
 function toast(message){$("#toast").textContent=message;clearTimeout(timer);timer=setTimeout(()=>$("#toast").textContent="",4000);}
 function pane(title,body){return '<section class="wrap page prose">'+sectionTitle("AppliKado",title)+body+'</section>';}
 function authLink(kind){return kind+".html?next="+encodeURIComponent(currentUrl());}
+function accountGate(title,description){if(state.session)return pane(title,'<p>Your account is inactive or its profile is unavailable. Please retry or contact the editorial team.</p><button data-retry>Retry account</button> <button data-logout>Sign out</button>');if(state.authState==="error")return pane(title,'<p>Could not verify your account. Please retry.</p><button data-retry>Retry account</button>');return guestGate(title,description);}
 function askAuth(action){
  formDialog("Sign in to continue",'<p>'+esc(action)+' is available to registered students. Create a free account or sign in to pick up where you left off.</p><div class="actions auth-actions">'+btn(authLink("login"),"Sign in")+'<a class="secondary-button" href="'+esc(authLink("register"))+'">Create an account</a></div>');
 }
@@ -48,7 +49,9 @@ function authPage(){
 }
 function formDialog(title,body){const d=$("#dialog");d.innerHTML='<h2 id="dialog-title">'+esc(title)+'</h2>'+body+'<form method="dialog"><button autofocus>Cancel</button></form>';rewriteLinks(d);if(!d.open)d.showModal();}
 let previousNav="";
-function updateHeader(){state.page=page;state.avatarUrl=service.avatarUrl(state.users.get(state.session)?.avatar_path);const nav=header(state);if(previousNav!==nav){const open=$("header details[open]")?.className;$("header").innerHTML=nav;rewriteLinks($("header"));previousNav=nav;if(open){const d=$("header details."+open.split(" ")[0]);if(d)d.open=true;}}}
+function syncTheme(){const dark=document.documentElement.dataset.theme==="dark";const label=dark?"Switch to light mode":"Switch to dark mode";document.querySelectorAll("[data-theme]").forEach(b=>{b.setAttribute("aria-label",label);b.title=label;});}
+function updateHomeAccount(){const el=$("#home-account-action");const content=homeAccountAction(state);if(el&&el.dataset.content!==content){el.innerHTML=content;el.dataset.content=content;rewriteLinks(el);}}
+function updateHeader(){state.page=page;state.avatarUrl=service.avatarUrl(state.users.get(state.session)?.avatar_path);const nav=header(state);if(previousNav!==nav){const open=$("header details[open]")?.className;$("header").innerHTML=nav;rewriteLinks($("header"));previousNav=nav;if(open){const d=$("header details."+open.split(" ")[0]);if(d)d.open=true;}}syncTheme();updateHomeAccount();}
 function syncFilterControls(){
  const f=$("#filters");if(!f)return;
  const cat=categories.find(c=>c[0]===page);
@@ -68,7 +71,7 @@ function output(){
 }
 function directoryShell(){
  if(page==="saved"&&!identityReady){$("#main").innerHTML=pane("Your saved opportunities",loadingResults("Loading your shortlist…"));return;}
- if(page==="saved"&&!active()){$("#main").innerHTML=guestGate("Your saved opportunities","Sign in or create an account to access your own shortlist.");for(const a of $("#main").querySelectorAll('a[href="login.html"],a[href="register.html"]'))a.href=authLink(a.getAttribute("href").split(".")[0]);return;}
+ if(page==="saved"&&!active()){$("#main").innerHTML=accountGate("Your saved opportunities","Sign in or create an account to access your own shortlist.");for(const a of $("#main").querySelectorAll('a[href="login.html"],a[href="register.html"]'))a.href=authLink(a.getAttribute("href").split(".")[0]);return;}
  if(!$("#filters")){$("#main").innerHTML=directory(page,state,filters);const panel=$("#filters details");if(panel)panel.open=!matchMedia("(max-width:650px)").matches;}
  else{
   const cat=categories.find(c=>c[0]===page);$(".directory-page h1").textContent=cat?.[1]||(page==="saved"?"Saved opportunities":"Explore opportunities");
@@ -81,7 +84,7 @@ function directoryShell(){
 function renderContent(){
  updateHeader();const member=state.users.get(state.session);let content;
  if(page==="index"){
-  if(!$("#home-featured"))$("#main").innerHTML=home(state);
+  if(!$("#home-featured"))$("#main").innerHTML=home(state);updateHomeAccount();
   $("#hero-intro").textContent=state.settings.intro;$("#home-featured").innerHTML=state.loading?loadingResults():homeFeatured(state);return;
  }
  if(isDir(page)){directoryShell();return;}
@@ -90,15 +93,15 @@ function renderContent(){
   if(state.applications.includes(id))content=content.replace(/<button class="button" data-apply="[^"]*"[^>]*>.*?<\/button>/,'<button class="button" disabled>Application submitted</button>');
   document.title=(state.rows[0]?.title||"Opportunity details")+" | AppliKado";
  }else if(accountPages.includes(page)){
-  if(!state.session)content=guestGate("Your student space","Sign in to access your dashboard, profile and applications.");
+  if(!state.session)content=accountGate("Your student space","Sign in to access your dashboard, profile and applications.");
   else if(!member?.active)content=authPage();
   else content=page==="toolkit"?toolkitPage(state,params):page==="dashboard"?dashboard(state):page==="applications"?applicationsPage(state):page==="match"?matchingPage(state):page==="notifications"?notificationsPage(state):profilePage(state);
  }else if(page==="login"||page==="register")content=authPage();
  else if(page==="cms"){
   formRevision=state.rows.find(r=>r.id===params.get("id"))?.revision;
-  content=member?.active&&member.role==="editor"?cms(state,params):state.session?pane("Editor access required",'<p>Only authorized editors can manage the shared directory.</p>'+btn("login.html","View account")):guestGate("Editorial desk","Sign in with an authorized editor account to manage listings.");
- }else if(page==="contact")content=member?.active?pane(params.get("suggest")==="1"?"Suggest an opportunity":"Message the editors",'<p>Share a source URL and useful context. Suggestions are reviewed, not automatically published.</p><form class="stack" id="contact">'+field("Display name","name",member.name)+field("Subject","title",params.get("suggest")==="1"?"Opportunity suggestion":"")+area("Message","message")+'<button class="button">Send message</button></form>'):guestGate("Message the editors","Sign in or create an account before sending a message to the editorial team.");
- else if(page==="calendar")content=params.get("saved")==="1"&&!active()?guestGate("Saved deadlines","Sign in to see your saved deadlines."):calendar(state.rows,params.get("month"),params.get("category"),params.get("saved")==="1"?state.saved:null,!!state.session);
+  content=member?.active&&member.role==="editor"?cms(state,params):state.session?pane("Editor access required",'<p>Only authorized editors can manage the shared directory.</p>'+btn("login.html","View account")):accountGate("Editorial desk","Sign in with an authorized editor account to manage listings.");
+ }else if(page==="contact")content=member?.active?pane(params.get("suggest")==="1"?"Suggest an opportunity":"Message the editors",'<p>Share a source URL and useful context. Suggestions are reviewed, not automatically published.</p><form class="stack" id="contact">'+field("Display name","name",member.name)+field("Subject","title",params.get("suggest")==="1"?"Opportunity suggestion":"")+area("Message","message")+'<button class="button">Send message</button></form>'):accountGate("Message the editors","Sign in or create an account before sending a message to the editorial team.");
+ else if(page==="calendar")content=params.get("saved")==="1"&&!active()?accountGate("Saved deadlines","Sign in to see your saved deadlines."):calendar(state.rows,params.get("month"),params.get("category"),params.get("saved")==="1"?state.saved:null,!!state.session);
  else if(page==="organizations")content=organizationPage(state.rows,params.get("name"));
  else if(["privacy","terms"].includes(page))content=policyPage(page);
  else if(page==="not-found")content=pane("Page not found",'<p>This page may have moved or been removed.</p>'+btn("/explore","Explore opportunities"));
@@ -222,6 +225,8 @@ async function run(action,button){
 }
 document.addEventListener("input",e=>{e.target.setCustomValidity?.("");if(e.target.closest("#filters"))update($("#filters"));});
 document.addEventListener("change",e=>{
+ if(e.target.matches('[data-select-all],input[name="selected"][form="bulk-listings"]')){const all=[...document.querySelectorAll('input[name="selected"][form="bulk-listings"]')],master=$('[data-select-all]');if(e.target===master)all.forEach(c=>c.checked=master.checked);const count=all.filter(c=>c.checked).length;if(master){master.checked=all.length>0&&count===all.length;master.indeterminate=count>0&&count<all.length;}if($('#selection-count'))$('#selection-count').textContent=`(${count} selected)`;}
+
  if(e.target.closest("#filters"))update($("#filters"));
  if(e.target.closest("#edit")&&["media_files","image","remove_media"].includes(e.target.name))previewMedia(e.target);
 });
@@ -231,7 +236,7 @@ document.addEventListener("click",e=>{
  const image=e.target.closest('.image-zoom')?.querySelector("img")||e.target.closest('.detailphoto img,.listing-gallery img');if(image){formDialog("Image preview",`<img class="lightbox-image" src="${esc(image.currentSrc||image.src)}" alt="${esc(image.alt)}">`);return;}
  const b=e.target.closest("button");if(!b||!Object.keys(b.dataset).length)return;
  const d=b.dataset;
- if("theme" in d){const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";try{localStorage.setItem("ak.theme",dark?"dark":"light");}catch{}return;}
+ if("theme" in d){const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";try{localStorage.setItem("ak.theme",dark?"dark":"light");}catch{}syncTheme();return;}
  if(d.calendarExport){const r=state.rows.find(r=>r.id===d.calendarExport);if(r)downloadText(calendarFile(r),"applikado-deadline.ics","text/calendar");return;}
  if("exportListings" in d){if(active()&&state.users.get(state.session)?.role==="editor")downloadText(listingCsv(state.rows),"applikado-listings.csv","text/csv");return;}
  if("printResume" in d){const f=$("#resume-worksheet");if(f)downloadText(resumeHtml(Object.fromEntries(new FormData(f))),"AppliKado-Resume.html","text/html");return;}
@@ -320,7 +325,7 @@ window.addEventListener("popstate",()=>navigate(location.href,{pop:true}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("header details[open]").forEach(d=>d.open=false);});
 window.addEventListener("pageshow",e=>{if(e.persisted)loadRoute({reloadIdentity:true});});
 service.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoverySession=true;setTimeout(()=>navigate("/reset-password",{replace:true}),0);return;}if(["SIGNED_OUT","SIGNED_IN","USER_UPDATED"].includes(event)&&(session?.user.id||"")!==state.session){setTimeout(()=>{if((session?.user.id||"")!==state.session){Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountName:"",accountEmail:"",authState:"pending"});updateHeader();loadRoute({reloadIdentity:true});}},0);}});
-try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")||"light";}catch{}
+try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="dark"?"dark":"light";}catch{}syncTheme();
 const authFailure=new URLSearchParams(location.hash.slice(1));if(authFailure.has("error_code")){history.replaceState(null,"","/login");page="login";params=new URLSearchParams();document.body.dataset.page=page;document.body.dataset.id="";}
 // Resolve the URL and paint the proper shell, even on a direct deep link.
 rewriteLinks(document);document.title=routeTitle(page)+" | AppliKado";if(page!=="index")pageShell();delete document.documentElement.dataset.deepLink;

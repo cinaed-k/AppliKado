@@ -114,7 +114,7 @@ export const option = (v, label = v, current = "") =>
 export const bookmark =
   '<svg viewBox="0 0 20 24" width="15" height="18" aria-hidden="true"><path d="M3 2h14v19l-7-5-7 5z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 export const brand =
-  '<a class="brand" href="index.html" aria-label="AppliKado home"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32" focusable="false"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M7 24 15.5 7 24 24M11 17h8.5" fill="none" stroke="var(--mark-ink, #fbf9f2)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="m20 11 3 3 5-6" fill="none" stroke="var(--mark-ink, #fbf9f2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Appli<span>Kado</span></a>';
+  '<a class="brand" href="index.html" aria-label="AppliKado home"><img class="brand-logo brand-logo--primary" src="media/brand-primary.webp" width="1126" height="233" alt="" decoding="async"><img class="brand-logo brand-logo--dark" src="media/brand-dark.webp" width="703" height="204" alt="" decoding="async"><img class="brand-logo brand-logo--mono" src="media/brand-monochrome.webp" width="579" height="126" alt="" decoding="async"></a>';
 export const defaults = {
   edition: "Philippines edition",
   intro:
