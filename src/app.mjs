@@ -1,3 +1,4 @@
+import {calendar,organizationPage,policyPage} from "./enhancements.mjs";
 import {previewMedia,installImageFallback} from "./uploads.mjs";
 import { categories, esc, validate, closed, btn } from "./catalog.mjs";
 import {
@@ -15,7 +16,7 @@ import { info, field, area } from "./info.mjs";
 import { cms, editor } from "./admin.mjs";
 const $ = (selector) => document.querySelector(selector);
 import {parseRoute,routeTitle,rewriteLinks} from "./router.mjs";
-let route=parseRoute(location.href,location.href)||parseRoute("/",location.href),page=route.page,params=route.params,cat=categories.find(c=>c[0]===page);
+let route=parseRoute(location.href,location.href)||parseRoute("/not-found",location.href),page=route.page,params=route.params,cat=categories.find(c=>c[0]===page);
 document.body.dataset.page=page;document.body.dataset.id=route.id;
 const filters = Object.fromEntries(
   ["query", "category", "location", "sort"].map((k) => [
@@ -72,6 +73,11 @@ function render() {
     editingVersion =
       JSON.stringify(s.rows.find((r) => r.id === params.get("id"))) || "";
   } else if(page === "contact" && !s.session) main.innerHTML=guestGate("Message the editors","Sign in before sending a message.");
+  else if(page==="calendar")main.innerHTML=calendar(s.rows,params.get("month"),params.get("category"));
+  else if(page==="organizations")main.innerHTML=organizationPage(s.rows.filter(r=>r.status==="published"),params.get("name"));
+  else if(["privacy","terms"].includes(page))main.innerHTML=policyPage(page);
+  else if(page==="not-found")main.innerHTML='<section class="wrap page"><h1>Page not found</h1><a href="/explore">Explore opportunities</a></section>';
+  else if(["match","notifications","onboarding","forgot-password","reset-password"].includes(page))main.innerHTML='<section class="wrap page"><h1>Online edition required</h1><p>Use the Supabase-connected website for this feature.</p></section>';
   else main.innerHTML = info(page==="profile"?"login":page, s);
   rewriteLinks(document);
 }
@@ -211,6 +217,7 @@ document.addEventListener("submit", (e) => {
   const f = e.target;
   if (!(f instanceof HTMLFormElement) || f.method === "dialog") return;
   e.preventDefault();
+  if(f.id==="calendar-filter"){navigate("/calendar?"+new URLSearchParams(new FormData(f)));return;}
   if (!validateForm(f)) return;
   const data = Object.fromEntries(
     [...new FormData(f)].map(([k, v]) => [k, String(v).trim()]),
@@ -372,3 +379,6 @@ try {
     "Interactive data could not load. Reload this page from a local or static web server.",
   );
 }
+
+try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")||"light";}catch{}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-theme],.image-zoom");if(!b)return;if(b.hasAttribute("data-theme")){const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("ak.theme",theme);}catch{}}else{const img=b.querySelector("img");openDialog("Image preview",`<img class="lightbox-image" src="${esc(img.src)}" alt="${esc(img.alt)}">`);}});

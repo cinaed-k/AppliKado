@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {matchOpportunity,formattedText,calendar,notices,organizationPage,policyPage} from '../src/enhancements.mjs';
+import {parseRoute} from '../src/router.mjs';
+import {cms} from '../src/admin.mjs';
+import {defaults,media} from '../src/catalog.mjs';
+const row={id:'sample',title:'Software engineering workshop',summary:'Learn software engineering',audience:'Students',category:'Internship',organization:'Example',location:'Quezon City',deadline:'2099-04-18',status:'published',tags:['software'],image:'campus'};
+const member={id:'u',name:'Member',role:'editor',active:true,interests:['Internship'],course:'Software Engineering',preferred_location:'Quezon City'};
+const s={online:true,session:'u',users:new Map([['u',member]]),rows:[row],saved:['sample'],applicationRecords:[],submissions:[],settings:defaults,media,metrics:{saved:2,students:1,applications:0,member_views:4},history:[]};
+test('matching has explainable capped relevance, not admission odds',()=>{assert.equal(matchOpportunity(row,member).score,100);assert.equal(matchOpportunity(row,member).reasons.length,3);assert.equal(matchOpportunity(row,{}).score,0);});
+test('formatting escapes HTML and allows only bold and line breaks',()=>{const html=formattedText('<img src=x onerror=alert(1)> **good**\nnext');assert.doesNotMatch(html,/<img/);assert.match(html,/&lt;img/);assert.match(html,/<strong>good<\/strong><br>next/);});
+test('calendar filters by month, category and saved IDs',()=>{assert.match(calendar([row],'2099-04'),/Software engineering workshop/);assert.doesNotMatch(calendar([row],'2099-03'),/Software engineering workshop/);assert.doesNotMatch(calendar([row],'2099-04','Scholarship'),/Software engineering workshop/);assert.doesNotMatch(calendar([row],'2099-04','',[]),/Software engineering workshop/);});
+test('organization and privacy pages escape names and distinguish demonstration',()=>{assert.match(organizationPage([row],'<script>'),/&lt;script&gt;/);assert.match(policyPage('privacy'),/academic demonstration/);});
+test('editor receives actual metrics and trash actions, student does not',()=>{assert.match(cms(s,new URLSearchParams()),/Member listing-days viewed/);assert.match(cms({...s,rows:[{...row,trashed_at:'2026-12-07'}]},new URLSearchParams('tab=trash')),/data-permanent/);assert.doesNotMatch(cms({...s,users:new Map([['u',{...member,role:'student'}]])},new URLSearchParams('tab=trash')),/data-permanent/);});
+test('new routes parse cleanly',()=>{for(const route of ['match','notifications','calendar','organizations','privacy','terms','forgot-password','reset-password','onboarding','not-found'])assert.equal(parseRoute('/'+route).page,route);});
+test('migration has explicit ownership, editor checks and no destructive table reset',()=>{const sql=readFileSync(new URL('../supabase/migrations/202612070004_platform_upgrade.sql',import.meta.url),'utf8');assert.match(sql,/user_id=auth\.uid\(\)/);assert.match(sql,/ak_private\.is_editor\(\)/);assert.match(sql,/trashed_at is null/);assert.match(sql,/publish_at<=now\(\)/);assert.match(sql,/revoke all on public.ak_listing_views/);assert.doesNotMatch(sql,/drop table|truncate table/i);});
+test('notifications reflect real review statuses without invented acceptance',()=>{const items=notices({...s,applicationRecords:[{id:'a',title:'Test',status:'Reviewed'}]});assert.ok(items.some(n=>n.detail==='Editorial review: Reviewed'));});

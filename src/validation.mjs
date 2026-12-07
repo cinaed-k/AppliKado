@@ -1,7 +1,7 @@
 export function validateForm(form){
  for(const el of form.querySelectorAll("input,textarea,select")){
   el.setCustomValidity("");
-  const value=el.value.trim();
+  const value=el.type==="password"?el.value:el.value.trim();
   if(el.required&&!value)el.setCustomValidity("Please enter a value, not just spaces.");
   else if(value&&el.minLength>0&&value.length<el.minLength)el.setCustomValidity(`Enter at least ${el.minLength} characters.`);
   else if(el.maxLength>0&&value.length>el.maxLength)el.setCustomValidity(`Enter no more than ${el.maxLength} characters.`);
@@ -20,7 +20,7 @@ export function authError(error){
 import {parseRoute} from "./router.mjs";
 export function safeNext(value,base){
  if(!value||typeof value!=="string")return "";
- const route=parseRoute(value,base);if(!route||["login","register","profile"].includes(route.page))return "";
+ const route=parseRoute(value,base);if(!route||["login","register","profile","forgot-password","reset-password","not-found"].includes(route.page))return "";
  // Preserve legacy bookmarks; the SPA understands both formats.
  const u=new URL(value,base);return u.pathname+u.search;
 }

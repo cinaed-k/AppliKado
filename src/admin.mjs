@@ -5,7 +5,7 @@ import {
   photo, listingPhoto, uploadedPhoto, listingAlt,
   categories,
   media,
-  sectionTitle,
+  sectionTitle, closed,
 } from "./catalog.mjs";
 import { field, area } from "./info.mjs";
 const tabs = [
@@ -17,9 +17,10 @@ const tabs = [
   ["review", "Submission review"],
   ["users", "Demo users"],
   ["settings", "Site settings"],
+  ["trash", "Trash"], ["history", "Revision history"],
 ];
 export const editor = (s) => s.users.get(s.session)?.role === "editor";
-export function editorForm(r = {}, online = false) {
+export function editorForm(r = {}, online = false, library=[]) {
   const select = (label, name, choices) =>
     `<label>${label}<select name="${name}">${choices.map(([v, l]) => option(v, l, r[name])).join("")}</select></label>`;
   return `<form id="edit" class="stack" data-id="${esc(r.id)}">${field("Opportunity title", "title", r.title)}${field("Fictional organization", "organization", r.organization)}
@@ -32,22 +33,23 @@ export function editorForm(r = {}, online = false) {
    "format",
    ["In person", "Hybrid", "Online", "Self-paced"].map((x) => [x, x]),
  )}${field("Application deadline", "deadline", r.deadline, "date")}
- ${area("Description", "summary", r.summary)}${area("Eligibility", "audience", r.audience)}${area("Benefits", "benefits", r.benefits)}${area("Application requirements", "details", r.details)}
- ${field("Tags, separated by commas", "tags", r.tags?.join(", "), "text", false)}<fieldset class="media-editor"><legend>Opportunity photos</legend><p>Choose a relevant cover for the directory and detail page. ${online ? "Upload up to four images, with the first used as the cover." : "The offline demo uses bundled photos; use the Supabase edition to upload your own."}</p>${select("Stock cover / fallback", "image", Object.entries(media))}<div id="stock-preview" class="stock-preview">${photo(r.image || "mangrove", "Stock cover preview")}</div>${online ? `<label>Upload cover and gallery images<input type="file" id="opportunity-images" name="media_files" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="upload-help"></label><small id="upload-help">JPG, PNG or WebP · max 5 MB per image · up to 4 images. New uploads replace the existing gallery. Images are public, including draft image URLs.</small><label>Cover image description (alt text)<input name="image_alt" maxlength="160" value="${esc(r.image_alt)}" placeholder="Describe the image for screen readers"></label>${r.image_paths?.length ? `<label class="media-remove"><input type="checkbox" name="remove_media" value="yes"> Remove uploaded images and use stock cover</label>` : ""}<div id="media-preview" class="media-preview">${(r.image_paths||[]).map((path,i)=>`<figure>${uploadedPhoto(path,i?"Gallery image "+i:listingAlt(r),r.image)}<figcaption>${i?"Gallery "+i:"Current cover"}</figcaption></figure>`).join("")}</div><p id="media-status" role="status" aria-live="polite"></p>` : ""}</fieldset>
- <div class="actions"><button class="button" name="status" value="draft">Save draft</button><button name="status" value="published">${r.status==="published"?"Save published changes":"Publish listing"}</button><a href="cms.html?tab=listings">Cancel</a>${r.id?`<button type="button" class="danger-button" data-delete="${esc(r.id)}">Delete opportunity</button>`:""}</div></form>`;
+ ${online?`<label>Publish on (optional, Manila time)<input name="publish_at" type="datetime-local" value="${r.publish_at?esc(new Date(Date.parse(r.publish_at)+8*3600000).toISOString().slice(0,16)):""}"></label><p>Use **bold** and line breaks for formatting. Preview before publishing.</p>`:""}${area("Description", "summary", r.summary)}${area("Eligibility", "audience", r.audience)}${area("Benefits", "benefits", r.benefits)}${area("Application requirements", "details", r.details)}
+ ${field("Tags, separated by commas", "tags", r.tags?.join(", "), "text", false)}<fieldset class="media-editor"><legend>Opportunity photos</legend><p>Choose a relevant cover for the directory and detail page. ${online ? "Upload up to four images, with the first used as the cover." : "The offline demo uses bundled photos; use the Supabase edition to upload your own."}</p>${select("Stock cover / fallback", "image", Object.entries(media))}<div id="stock-preview" class="stock-preview">${photo(r.image || "mangrove", "Stock cover preview")}</div>${online ? `<label>Upload cover and gallery images<input type="file" id="opportunity-images" name="media_files" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="upload-help"></label><small id="upload-help">JPG, PNG or WebP · max 5 MB per image · up to 4 images. New uploads replace the existing gallery. Images are public, including draft image URLs.</small><label>Cover image description (alt text)<input name="image_alt" maxlength="160" value="${esc(r.image_alt)}" placeholder="Describe the image for screen readers"></label>${r.image_paths?.length ? `<label class="media-remove"><input type="checkbox" name="remove_media" value="yes"> Remove uploaded images and use stock cover</label>` : ""}<div id="media-preview" class="media-preview">${(r.image_paths||[]).map((path,i)=>`<figure>${uploadedPhoto(path,i?"Gallery image "+i:listingAlt(r),r.image)}<figcaption>${i?"Gallery "+i:"Current cover"}</figcaption></figure>`).join("")}</div><label>Reuse uploaded cover<select name="reuse_media"><option value="">Keep current / upload new</option>${library.map(x=>option(x.path,x.title)).join("")}</select></label><p id="media-status" role="status" aria-live="polite"></p>` : ""}</fieldset>
+ <div class="actions">${online?'<button type="button" data-preview>Preview listing</button>':""}<button class="button" name="status" value="draft">Save draft</button><button name="status" value="published">${r.status==="published"?"Save published changes":"Publish listing"}</button><a href="cms.html?tab=listings">Cancel</a>${r.id?`<button type="button" class="danger-button" data-delete="${esc(r.id)}">Delete opportunity</button>`:""}</div></form>`;
 }
 export function cms(s, params) {
   if (!editor(s))
     return `<section class="wrap page">${sectionTitle("CMS demonstration", "Editor workspace")}<p>Choose the editor persona to manage local listings. Roles simulate permissions for this academic exercise.</p>${btn("login.html?next=cms", "Choose demo persona")}</section>`;
   let tab = params.get("tab") || "overview";
-  if (!tabs.some((t) => t[0] === tab) && tab !== "edit") tab = "overview";
-  const live = s.rows.filter((r) => r.status === "published"),
-    drafts = s.rows.filter((r) => r.status === "draft");
+  if ((!tabs.some((t) => t[0] === tab) && tab !== "edit")||(!s.online&&["trash","history"].includes(tab))) tab = "overview";
+  const live = s.rows.filter((r) => r.status === "published"&&!r.trashed_at),
+    drafts = s.rows.filter((r) => r.status === "draft"&&!r.trashed_at);
   let content = "";
   if (tab === "overview")
     content = `<h2>Publishing overview</h2><div class="metrics">${[
       [live.length, "Published", "listings"],
       [drafts.length, "Drafts", "drafts"],
+      ...(s.online?[[s.metrics?.member_views??"—","Member listing-days viewed","listings"],[s.metrics?.students??"—","Students","users"],[s.metrics?.saved??"—","Saved bookmarks","listings"],[s.metrics?.applications??"—","Practice applications","review"]]:[]),
       [
         s.submissions.filter((v) => v.status === "Pending").length,
         "Awaiting review",
@@ -60,16 +62,18 @@ export function cms(s, params) {
       )
       .join("")}</div>${btn("cms.html?tab=edit", "Create opportunity")}`;
   if (tab === "listings" || tab === "drafts") {
-    const list = tab === "drafts" ? drafts : s.rows;
-    content = `<div class="sectionhead"><h2>${tab === "drafts" ? "Drafts" : "All opportunities"}</h2>${btn("cms.html?tab=edit", "Create opportunity")}</div>${list.map((r) => `<article class="adminrow"><div><small>${esc(r.category)} · ${esc(r.status)}</small><h3>${esc(r.title)}</h3></div><div class="actions"><a href="cms.html?tab=edit&amp;id=${esc(r.id)}">Edit</a><button data-toggle="${esc(r.id)}">${r.status === "published" ? "Unpublish" : "Publish"}</button><button class="danger-button" data-delete="${esc(r.id)}" aria-label="Delete ${esc(r.title)}">Delete</button></div></article>`).join("") || "<p>No drafts yet.</p>"}`;
+    const list = tab === "drafts" ? drafts : s.rows.filter(r=>!r.trashed_at);
+    content = `<div class="sectionhead"><h2>${tab === "drafts" ? "Drafts" : "All opportunities"}</h2>${btn("cms.html?tab=edit", "Create opportunity")}</div>${s.online?'<form id="bulk-listings"><label>Selected action<select name="operation"><option value="publish">Publish</option><option value="draft">Unpublish</option><option value="trash">Move to trash</option></select></label><button>Apply to selected</button></form>':""}${list.map((r) => `<article class="adminrow"><div><small>${esc(r.category)} · ${esc(r.status)}${r.publish_at&&Date.parse(r.publish_at)>Date.now()?" · Scheduled":closed(r.deadline)?" · Closed":""}</small><h3>${esc(r.title)}</h3>${s.online?`<label><input form="bulk-listings" type="checkbox" name="selected" value="${esc(r.id)}"> Select</label>`:""}</div><div class="actions"><a href="cms.html?tab=edit&amp;id=${esc(r.id)}">Edit</a><button data-toggle="${esc(r.id)}">${r.status === "published" ? "Unpublish" : "Publish"}</button><button class="danger-button" data-delete="${esc(r.id)}" aria-label="Delete ${esc(r.title)}">${s.online?"Move to trash":"Delete"}</button></div></article>`).join("") || "<p>No drafts yet.</p>"}`;
   }
+  if(tab==='trash'&&s.online)content=`<h2>Trash</h2><p>Restore as draft. Permanent deletion removes bookmarks and cannot be undone through this interface.</p>${s.rows.filter(r=>r.trashed_at).map(r=>`<article class="adminrow"><h3>${esc(r.title)}</h3><div class="actions"><button data-restore="${esc(r.id)}">Restore draft</button><button class="danger-button" data-permanent="${esc(r.id)}">Permanently delete</button></div></article>`).join('')||'<p>Trash is empty.</p>'}`;
+  if(tab==='history'&&s.online)content=`<h2>Recent listing revisions</h2><p>Last 100 listing changes. Restoring a revision creates a draft and requires a current listing.</p>${(s.history||[]).map(v=>`<article class="adminrow"><div><h3>${esc(v.snapshot?.title||v.listing_id)}</h3><small>${esc(v.action)} · ${esc(new Date(v.occurred_at).toLocaleString())} · ${esc(s.users.get(v.actor)?.name||'System')}</small></div>${v.action==='UPDATE'&&s.rows.some(r=>r.id===v.listing_id&&!r.trashed_at)?`<button data-revision="${esc(v.id)}">Restore as draft</button>`:''}</article>`).join('')||'<p>No revisions recorded yet.</p>'}`;
   if (tab === "edit") {
     const id = params.get("id"),
       row = s.rows.find((r) => r.id === id);
     content =
       id && !row
         ? "<h2>Listing unavailable</h2>"
-        : `<h2>${id ? "Edit opportunity" : "Create opportunity"}</h2>${editorForm(row, s.online)}`;
+        : `<h2>${id ? "Edit opportunity" : "Create opportunity"}</h2>${editorForm(row, s.online,[...new Map(s.rows.flatMap(r=>(r.image_paths||[]).map((path,i)=>[path,{path,title:r.title+" · image "+(i+1)}]))).values()])}`;
   }
   if (tab === "taxonomy")
     content = `<h2>Categories & tags</h2><p>The five sections match the public navigation. Assign categories and edit tags in each opportunity.</p>${categories
@@ -102,5 +106,5 @@ export function cms(s, params) {
     content = `<h2>Demo user management</h2><p>The built-in editor stays available for the classroom walkthrough.</p>${[...s.users.values()].map((p) => `<article class="adminrow"><div><h3>${esc(p.name)}</h3><small>${esc(p.role)} · ${p.active ? "Active" : "Inactive"}</small></div>${p.id === "editor" || p.id === s.session ? "<small>Current or built-in editor</small>" : `<form data-user="${esc(p.id)}"><label>Demo role<select name="role">${["student", "editor"].map((t) => option(t, t, p.role)).join("")}</select></label><label>Status<select name="active">${option("yes", "Active", p.active ? "yes" : "no")}${option("no", "Inactive", p.active ? "yes" : "no")}</select></label><button>Update persona</button></form>`}</article>`).join("")}`;
   if (tab === "settings")
     content = `<h2>Website settings</h2><form class="stack" id="settings">${field("Edition label", "edition", s.settings.edition)}${area("Homepage introduction", "intro", s.settings.intro)}<button class="button">Save settings</button></form>`;
-  return `<section class="wrap page">${sectionTitle("Browser-local CMS", "Editorial desk.")}<p>Demo editor · Changes affect this browser only.</p><nav class="tabs" aria-label="CMS sections">${tabs.map(([id, label]) => `<a ${id === tab ? 'aria-current="page"' : ""} href="cms.html?tab=${id}">${label}</a>`).join("")}</nav><div class="admincontent">${content}</div></section>`;
+  return `<section class="wrap page">${sectionTitle("Browser-local CMS", "Editorial desk.")}<p>Demo editor · Changes affect this browser only.</p><nav class="tabs" aria-label="CMS sections">${tabs.filter(([id])=>s.online||!["trash","history"].includes(id)).map(([id, label]) => `<a ${id === tab ? 'aria-current="page"' : ""} href="cms.html?tab=${id}">${label}</a>`).join("")}</nav><div class="admincontent">${content}</div></section>`;
 }

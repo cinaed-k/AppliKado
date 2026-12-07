@@ -9,6 +9,9 @@ const types = {
   ".html": "text/html",
   ".css": "text/css",
   ".mjs": "text/javascript",
+  ".js": "text/javascript",
+  ".webmanifest": "application/manifest+json",
+  ".png": "image/png",
   ".json": "application/json",
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
@@ -25,7 +28,7 @@ const server = createServer(async (req, res) => {
       new URL(req.url, "http://localhost").pathname,
     );
     let file = resolve(root, "." + (path === "/" ? "/index.html" : path));
-    if (parseRoute(path)) file = resolve(root, "index.html");
+    if (parseRoute(path)||!extname(path)||path.endsWith(".html")&&path!=="/offline.html") file = resolve(root, "index.html");
     if (!file.startsWith(root + sep) || !types[extname(file)])
       throw Error("Unknown route");
     const body = await readFile(file);

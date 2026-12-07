@@ -15,11 +15,12 @@ export function connect(url,key) {
   if(!id)return {session:"",users:new Map(),saved:[],applications:[],applicationRecords:[]};
   const profile=checked(await db.from("ak_profiles").select("*").eq("id",id).maybeSingle());
   onProfile({session:id,users:new Map(profile?[[id,profile]]:[])});
-  const [saved,applications]=profile?.active?await Promise.all([
+  const [saved,applications,tracker]=profile?.active?await Promise.all([
    pages(()=>db.from("ak_saved").select("listing_id").eq("user_id",id).order("listing_id")),
-   pages(()=>db.from("ak_submissions").select("id,listing_id,title,status,date").eq("user_id",id).eq("kind","Practice application").order("date",{ascending:false}).order("id"))
-  ]):[[],[]];
-  return {session:id,users:new Map(profile?[[id,profile]]:[]),saved:saved.map(r=>r.listing_id),applications:applications.map(r=>r.listing_id).filter(Boolean),applicationRecords:applications};
+   pages(()=>db.from("ak_submissions").select("id,listing_id,title,status,date").eq("user_id",id).eq("kind","Practice application").order("date",{ascending:false}).order("id")),
+   pages(()=>db.from("ak_application_tracker").select("submission_id,stage,notes").eq("user_id",id).order("submission_id"))
+  ]):[[],[],[]];
+  return {session:id,users:new Map(profile?[[id,profile]]:[]),saved:saved.map(r=>r.listing_id),applications:applications.map(r=>r.listing_id).filter(Boolean),applicationRecords:applications.map(a=>({...a,...(tracker.find(t=>t.submission_id===a.id)||{})}))};
  }
  async function catalog(page,auth,id){
   const cat=categories.find(c=>c[0]===page);
@@ -28,7 +29,7 @@ export function connect(url,key) {
   if(page==="opportunity"&&!id)return [];
   const query=()=>{
    let q=db.from("ak_opportunities").select("*").order("created_at").order("id");
-   if(!editor)q=q.eq("status","published");
+   if(!editor)q=q.eq("status","published").is("trashed_at",null).or("publish_at.is.null,publish_at.lte."+new Date().toISOString());
    if(cat)q=q.eq("category",cat[2]);
    if(page==="opportunity")q=q.eq("id",id);
    if(page==="saved")q=q.in("id",auth.saved);
@@ -43,7 +44,7 @@ export function connect(url,key) {
   for(const item of values){const target=item.kind==="setting"?state.settings:state.media;if(Object.hasOwn(target,item.id))target[item.id]=item.value;}
   return state;
  }
- async function editorial(){const [people,submissions]=await Promise.all([pages(()=>db.from("ak_profiles").select("*").order("id")),pages(()=>db.from("ak_submissions").select("*").order("id"))]);return {users:new Map(people.map(p=>[p.id,p])),submissions};}
+ async function editorial(){const [people,submissions]=await Promise.all([pages(()=>db.from("ak_profiles").select("*").order("id")),pages(()=>db.from("ak_submissions").select("*").order("id"))]);const [metrics,history]=await Promise.all([db.rpc("ak_editor_metrics").then(checked),db.from("ak_listing_history").select("id,listing_id,actor,action,occurred_at,snapshot").order("id",{ascending:false}).limit(100).then(checked)]);return {users:new Map(people.map(p=>[p.id,p])),submissions,metrics,history};}
  async function listing(row,id,revision){
   const table=db.from("ak_opportunities");if(row)validate([row]);
   if(revision==null){if(!row)throw Error("Listing unavailable.");checked(await table.insert(row));return;}
@@ -51,6 +52,16 @@ export function connect(url,key) {
   if(!changed.length)throw Error("Another editor changed this listing. Reload before saving.");
  }
  return {identity,catalog,site,editorial,listing,auth:db.auth,
+  avatarUrl(path){return /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/.test(path||'')?db.storage.from('ak-avatars').getPublicUrl(path).data.publicUrl:'';},
+  async avatar(blob,id){if(blob.type!=='image/webp'||blob.size>MAX_MEDIA_BYTES)throw Error('Invalid image.');const path=id+'/'+crypto.randomUUID()+'.webp';checked(await db.storage.from('ak-avatars').upload(path,blob,{contentType:'image/webp',upsert:false}));checked(await db.rpc('ak_set_avatar',{p_path:path}));return path;},
+  async view(id){checked(await db.rpc("ak_record_view",{p_id:id}));},
+  async preferences(location){checked(await db.rpc("ak_set_preferences",{p_location:location}));},
+  async track(id,user,stage,notes){checked(await db.from("ak_application_tracker").upsert({submission_id:id,user_id:user,stage,notes},{onConflict:"user_id,submission_id"}));},
+  async password(email,password,name,register){return checked(register?await db.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:new URL("/login.html",location.origin).href}}):await db.auth.signInWithPassword({email,password}));},
+  async recovery(email){checked(await db.auth.resetPasswordForEmail(email,{redirectTo:new URL("/reset-password",location.origin).href}));},
+  async reset(password){checked(await db.auth.updateUser({password}));},
+  async google(){checked(await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:new URL("/login.html",location.origin).href}}));},
+
   async updateProfile(data){const row=checked(await db.rpc("ak_update_my_profile",data));const profile=Array.isArray(row)?row[0]:row;if(!profile?.id)throw Error("Profile update did not return an account.");return profile;},
   async uploadImage(blob){
    if(blob.type!=="image/webp"||blob.size<1||blob.size>MAX_MEDIA_BYTES)throw Error("Invalid image size or format.");
@@ -62,7 +73,7 @@ export function connect(url,key) {
   async email(email,name,register){checked(await db.auth.signInWithOtp({email,options:{shouldCreateUser:register,emailRedirectTo:new URL("/login.html",location.origin).href,...(register?{data:{display_name:name}}:{})}}));},
   async signOut(){checked(await db.auth.signOut({scope:"local"}));},
   async save(id,user,enabled){const q=db.from("ak_saved");checked(enabled?await q.upsert({user_id:user,listing_id:id},{onConflict:"user_id,listing_id",ignoreDuplicates:true}):await q.delete().eq("user_id",user).eq("listing_id",id));},
-  async submit(row){checked(await db.from("ak_submissions").insert(row));},
+  async submit(row){return checked(await db.from("ak_submissions").insert(row).select("id,listing_id,title,status,date").single());},
   async review(id,status){checked(await db.from("ak_submissions").update({status}).eq("id",id).select("id").single());},
   async user(id,role,active){checked(await db.from("ak_profiles").update({role,active}).eq("id",id).select("id").single());},
   async values(rows){checked(await db.from("ak_site_values").upsert(rows));}
