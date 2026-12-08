@@ -1,17 +1,19 @@
-# AppliKado 20.0
-
-Application release version: `20.0.0` (`package.json`). The optional motion subsystem has its own revision number; `20.3` in `src/motion.mjs` is not the application release version.
+# AppliKado
 
 An independent student-centered opportunity directory and content management system by Quezon City University, BS Computer Science, SBCS1A. Discover scholarships, internships, competitions, webinars and courses; save opportunities, explore preference-based AppliMatch recommendations, track deadlines and prepare applications. Source-linked opportunities lead to official organizers. Practice submissions are classroom exercises, not real applications. Unsourced entries may be fictional.
 
+[Live website](https://applikado.vercel.app/)
+
 ## Editions
-- **Online**: static SPA deployed through Netlify or Vercel, with Supabase Auth, database and Storage. Authorized editors manage listings, drafts, revisions, rights information, homepage and editorial analytics. Optional Web Push uses a scheduled Supabase Edge Function.
+- **Online**: static SPA deployed through Vercel, with Supabase Auth, database and Storage. Authorized editors manage listings, drafts, revisions, rights information, homepage and editorial analytics. Optional Web Push uses a scheduled Supabase Edge Function. Students can export their own account data and permanently delete their accounts with password confirmation.
 - **Offline demo**: browser-local data and demonstration accounts; no live account verification, shared database or external notifications. The directory contains a curated snapshot and may have outdated deadlines.
 
 Static builds include pre-rendered HTML for all five category routes and seeded listing-ID.html opportunity routes, plus a 404.html fallback. Clean category paths and their .html aliases share the same content. Query-based /opportunity?id=... links remain supported by the SPA; static hosts cannot select different HTML files by query value, so generated seeded detail links use the listing-ID paths.
 
 ## Current setup and release notes
-Use [Development and deployment](docs/DEPLOYMENT.md) for current local, Netlify and Vercel instructions, and [Architecture](docs/ARCHITECTURE.md) for the two editions and their trust boundaries. [Final release and handover](docs/FINAL-RELEASE.md) records the 20.0 release and its migration; check the target Supabase project's applied migration state before applying any SQL. Never reset or reseed an existing project as a routine upgrade step.
+Use [Development and deployment](docs/DEPLOYMENT.md) for current local and Vercel instructions, and [Architecture](docs/ARCHITECTURE.md) for the two editions and their trust boundaries. [Final release and handover](docs/FINAL-RELEASE.md) records the 20.0 release and its migration; check the target Supabase project's applied migration state before applying any SQL. Never reset or reseed an existing project as a routine upgrade step.
+
+See [Account management](docs/ACCOUNT-PRIVACY.md) for the account privacy migration and deletion function. The live database already has the migration applied; do not reapply it to restore the frontend.
 
 ## Local development (Node.js 22+)
 ```sh
@@ -26,10 +28,12 @@ npm run dev
 - `src/`: native browser modules, responsive styles, licensed media and illustrations.
 - `online/`: Supabase integration, SPA startup and online build.
 - `supabase/migrations/`: additive database schema and safeguards.
-- `supabase/functions/send-reminders/`: optional private scheduled push worker.
+- `supabase/functions/`: optional scheduled push worker and authenticated account-deletion endpoint.
 - `scripts/`, `test/`, `.github/workflows/`: build and regression checks.
 - `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`: current architecture and operating instructions.
 - `docs/FINAL-RELEASE.md`: dated 20.0 release handover, migration record, privacy, optional notification setup and acceptance checklist.
 - `docs/MEDIA.md`: media sources, licenses and required attribution.
+
+Recent improvements include pre-rendered category and opportunity pages, locally bundled attributed campus photos, responsive layouts, reduced entrance-animation obstruction, keyboard navigation and contrast improvements.
 
 Live testing remains the project team's responsibility. Verify official source links, image licenses, database permissions, real registration/email behavior, supported devices and deployment before presenting. The final release is a code milestone, not certification of a production service.

@@ -75,4 +75,8 @@ test("profile photo wording separates an optional profile photo from required up
   assert.match(onlineProfile, /name="avatar"[^>]*required aria-describedby="avatar-help"/);
   assert.match(onlineProfile, /id="avatar-help">Choose an image file to upload\. A file is required to submit this upload form\. Uploaded profile photos are publicly accessible\./);
   assert.doesNotMatch(offlineProfile, /Uploaded profile photos are publicly accessible/);
+  assert.match(onlineProfile, /data-export-account/);
+  assert.match(onlineProfile, /data-delete-account/);
+  assert.doesNotMatch(offlineProfile, /data-(?:export|delete)-account/);
+  assert.match(online, /accountDeletionForm\(\),\{descriptionIds:\["dialog-description"\]\}/);
 });

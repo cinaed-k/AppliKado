@@ -31,7 +31,7 @@ Supabase provides:
 
 An anonymous/publishable key is embedded in the online browser build by design and is not a secret. Its access is constrained by database and Storage policies. Never put a Supabase service-role key, private VAPID key, cron secret, or other privileged credential in client code or build-time public variables.
 
-Netlify and Vercel run `npm run build:online` and publish `dist/`. Their configurations also provide SPA rewrites for app routes; generated static category and detail files remain available as files. See [Deployment](DEPLOYMENT.md) for the exact commands and variables.
+Vercel runs `npm run build:online` and publishes `dist/`. Its configuration also provides SPA rewrites for app routes; generated static category and detail files remain available as files. See [Deployment](DEPLOYMENT.md) for the exact commands and variables.
 
 ## Boundaries and current limitations
 
@@ -39,7 +39,3 @@ Netlify and Vercel run `npm run build:online` and publish `dist/`. Their configu
 - Static generated detail pages represent seeded opportunities. Database changes are read after the online client starts; pre-script HTML is the local seeded snapshot.
 - The offline demo is not a secure multi-user CMS and must not hold real private account data.
 - Hosting the static online frontend does not replace applying the required Supabase migrations, configuring Auth/redirect URLs, reviewing RLS/Storage policies, or testing the deployed project.
-
-## Earlier project baseline
-
-Earlier archive notes describe a local-only scaffold with six fixtures and no Supabase integration. They explain the historical starting point, not the current two-edition architecture. See `DEVELOPMENT_PROGRESS.md` for dated project checkpoints.
