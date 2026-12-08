@@ -1,5 +1,7 @@
 # AppliKado 5.0 — navigation and student pages
 
+> **Historical patch notes:** This file records the 5.0 navigation update. Its installation and migration guidance is superseded; see [the current deployment guide](docs/DEPLOYMENT.md) and [architecture guide](docs/ARCHITECTURE.md).
+
 ## Install
 Stop the old server, extract the new ZIP, copy your existing `.env` into the project root, then run `npm install`, `npm run build:online`, `npm start`. Open http://127.0.0.1:3000 and refresh once (Ctrl+F5). Offline demo: `npm run build` then `npm start`.
 

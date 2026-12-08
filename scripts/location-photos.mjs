@@ -8,7 +8,7 @@ export async function fetchLocationPhotos(folder,{fetcher=fetch,skip=false}={}){
  await mkdir(folder,{recursive:true});
  return Promise.all(Object.entries(campusImages).map(async ([key,item])=>{
   const target=new URL(`location-${key}.jpg`,folder);
-  try{if(validJpeg(await readFile(target)))return {key,status:'local'};}catch{}
+  try{if(validJpeg(await readFile(target)))return {key,status:'local'};}catch{/* A local photo may not exist before the first successful download. */}
   if(skip)return {key,status:'skipped'};
   try{
    const response=await fetcher(item.url,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{'User-Agent':'AppliKadoAcademicProject/1.0 (https://github.com/cinaed-k/AppliKado)','Accept':'image/jpeg'}});

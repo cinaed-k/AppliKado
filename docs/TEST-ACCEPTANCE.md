@@ -1,5 +1,7 @@
 # Acceptance and audit evidence
 
+> **Point-in-time audit record:** The table below preserves the manual verification limits recorded during an earlier audit. It is not a claim about current live-service status. Current automated checks include generated-build route coverage in `test/build-routes.test.mjs`; use `npm test`, `npm run lint`, `npm run typecheck`, both build commands, and `node scripts/verify-online.mjs` for local validation. Automated local checks do not establish live Supabase or production-host behavior.
+
 | Area | Local automated evidence | Remaining manual verification |
 |---|---|---|
 | Guest/catalog | visibility, route and filter unit tests | direct live deep links, split view, browser Back/Forward |

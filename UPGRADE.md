@@ -1,5 +1,7 @@
 # Upgrade to AppliKado 5.0
 
+> **Historical guide:** This describes the AppliKado 5.0 project state and its former single-file SPA build. It is retained as a history record; its `npm install` and one-`index.html` instructions are superseded. For the current 20.0.0 application, use [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), and [Development and deployment](docs/DEPLOYMENT.md). Do not apply this guide as an upgrade procedure.
+
 This release replaces the multiple-document website with a native JavaScript single-page application (SPA). Both builds export only `dist/index.html`. The application router handles clean URLs and older `.html` links. No new framework or package is required.
 
 ## Install on Windows

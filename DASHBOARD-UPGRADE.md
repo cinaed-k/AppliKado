@@ -1,5 +1,7 @@
 # AppliKado 6.0 — Dashboard and editorial management
 
+> **Historical patch notes:** This file records an earlier release and migration state. Do not apply its migration or installation steps to the current project without checking the target database's migration history. See [Deployment](docs/DEPLOYMENT.md) and [Final release](docs/FINAL-RELEASE.md).
+
 This release retains the existing Supabase database, SPA, listing media, and Vercel configuration. It adds a student dashboard, practice application history, self-service profile settings, category-interest recommendations, and device-local recently viewed listings. Profile avatars use initials; custom avatar uploads and new password or OAuth authentication modes are not included.
 
 ## Required database migration

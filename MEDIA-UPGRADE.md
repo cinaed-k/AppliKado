@@ -1,5 +1,7 @@
 # AppliKado 4.0 — media upgrade
 
+> **Historical patch notes:** The steps below describe the 4.0 media migration and old `npm install` workflow. They are not current setup instructions. Current local media is bundled; see [Media credits](docs/MEDIA.md) and [Development and deployment](docs/DEPLOYMENT.md). Check applied migrations before any database change.
+
 ## Existing Supabase project (one-time setup)
 1. Back up your existing project if needed. Open the **AppliKado** project in Supabase, then **SQL Editor → New query**.
 2. Open `supabase/migrations/202612070002_opportunity_media.sql` from this ZIP, copy the complete SQL, paste into the editor and Run. Do not rerun the original schema or seed. This migration adds two columns and a public image bucket, and changes stock photos for a small set of untouched fictional seed records (revision 1 only). It does not delete existing rows or accounts. Fresh projects first run the original migration, then the media migration, then the optional seed.

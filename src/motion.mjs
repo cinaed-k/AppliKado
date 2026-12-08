@@ -59,9 +59,10 @@ export function quietRegion(target) {
 export function motionFrames(kind, compact=false) {
   if(kind==='bar') return [{transform:'scaleX(0)'},{transform:'scaleX(1)'}];
   if(kind==='column') return [{transform:'scaleY(0)'},{transform:'scaleY(1)'}];
-  if(kind==='photo') return [{opacity:.18,transform:`translateY(${compact?18:36}px) scale(.965)`},{opacity:1,transform:'translateY(0) scale(1)'}];
-  return [{opacity:kind==='intro'?.25:.32,transform:`translateY(${compact?16:kind==='intro'?32:28}px)`},{opacity:1,transform:'translateY(0)'}];
+  if(kind==='photo') return [{transform:`translateY(${compact?18:36}px) scale(.965)`},{transform:'translateY(0) scale(1)'}];
+  return [{transform:`translateY(${compact?16:kind==='intro'?32:28}px)`},{transform:'translateY(0)'}];
 }
+/** @returns {{duration: number, delay: number, easing: string, fill: FillMode}} */
 export function motionTiming(kind, index=0, compact=false) {
   const chart=kind==='bar'||kind==='column';
   const duration=compact?(chart?780:kind==='photo'?850:680):(chart?1150:kind==='photo'?1250:kind==='intro'?1000:900);
@@ -70,7 +71,8 @@ export function motionTiming(kind, index=0, compact=false) {
   // rather than display at rest, jump backwards, and then animate.
   return {duration,delay,easing:'cubic-bezier(.22,.61,.36,1)',fill:'backwards'};
 }
-export function installMotion(doc=document, win=window) {
+export function installMotion(doc=globalThis.document, win=globalThis.window) {
+  if(!doc||!win)return ()=>{};
   const main=doc.querySelector('main');
   if(!main||!win.IntersectionObserver||!win.MutationObserver||!win.matchMedia||!win.Element?.prototype.animate)return ()=>{};
   const reduced=win.matchMedia('(prefers-reduced-motion: reduce)'), compact=win.matchMedia('(max-width: 760px)');

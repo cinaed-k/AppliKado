@@ -1,4 +1,6 @@
-# AppliKado 20.1 — Motion polish
+# Optional motion layer — subsystem revisions 20.1–20.3
+
+> **Historical subsystem notes:** These patch-by-patch upload instructions describe motion-layer revisions, not application releases. The current application version is `20.0.0` in `package.json`; `src/motion.mjs` reports motion subsystem revision `20.3`. Do not replace current application files by following an old patch sequence. See [the README](../README.md) and [Architecture](ARCHITECTURE.md).
 
 Based on 20.0 (reconstructed from the supplied project and subsequent patches). No database migration or new dependency. The animation reference is Prince IT Solutions; this is an original adaptation, not a reproduction of its assets or exact effects. Its live animations could not be viewed from the development environment.
 

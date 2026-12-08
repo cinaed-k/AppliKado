@@ -16,8 +16,9 @@ import { snapshot, persist, isLocalKey } from "./store.mjs";
 import { validateForm } from "./validation.mjs";
 import { info, field, area } from "./info.mjs";
 import { cms, editor } from "./admin.mjs";
+import { dismissHeaderDisclosures, focusElement, wrapModalTab } from "./keyboard.mjs";
 const $ = (selector) => document.querySelector(selector);
-import {parseRoute,routeTitle,rewriteLinks} from "./router.mjs";
+import {parseRoute,routeTitle,rewriteLinks,sameRoute} from "./router.mjs";
 let route=parseRoute(location.href,location.href)||parseRoute("/not-found",location.href),page=route.page,params=route.params,cat=categories.find(c=>c[0]===page);
 document.body.dataset.page=page;document.body.dataset.id=route.id;
 const filters = Object.fromEntries(
@@ -55,7 +56,7 @@ function activeRows() {
       (page !== "saved" || s.saved.includes(r.id)),
   );
 }
-function syncTheme(){const label=document.documentElement.dataset.theme==="dark"?"Switch to light mode":"Switch to dark mode";document.querySelectorAll("button.theme-toggle[data-theme]").forEach(b=>{b.setAttribute("aria-label",label);b.title=label;});}
+function syncTheme(){const label=document.documentElement.dataset.theme==="dark"?"Switch to light mode":"Switch to dark mode";for(const b of document.querySelectorAll("button.theme-toggle[data-theme]")){if(b instanceof HTMLButtonElement){b.setAttribute("aria-label",label);b.title=label;}}}
 function render() {
   s = read();s.page=page;
   warn(s.warning);
@@ -84,13 +85,19 @@ function render() {
   else main.innerHTML = info(page==="profile"?"login":page, s);
   rewriteLinks(document);
 }
-function openDialog(title, body) {
+function openDialog(title, body, descriptionId = "", focusSelector = "") {
+  dialog.removeAttribute("aria-describedby");
   dialog.innerHTML = `<h2 id="dialog-title">${esc(title)}</h2>${body}<form method="dialog"><button autofocus>Cancel</button></form>`;
-  rewriteLinks(dialog);dialog.showModal();
+  const description = descriptionId ? dialog.querySelector(`#${descriptionId}`) : null;
+  if (description) dialog.setAttribute("aria-describedby", descriptionId);
+  rewriteLinks(dialog);
+  dialog.showModal();
+  const target = focusSelector ? dialog.querySelector(focusSelector) : null;
+  if (target instanceof HTMLElement) focusElement(target);
 }
 function requireAccount(action){
   if(read().session)return true;
-  openDialog("Sign in to continue",`<p>${esc(action)} requires a student account.</p><div class="actions">${btn("login.html","Sign in")}<a class="secondary-button" href="register.html">Create an account</a></div>`);
+  openDialog("Sign in to continue",`<p id="dialog-description">${esc(action)} requires a student account.</p><div class="actions">${btn("login.html","Sign in")}<a class="secondary-button" href="register.html">Create an account</a></div>`, "dialog-description");
   return false;
 }
 function write(kind, id, value) {
@@ -106,10 +113,18 @@ function go(href) {
 }
 function navigate(href,pop=false){
  const next=parseRoute(href,document.baseURI);if(!next)return;
+ const current={page,id:document.body.dataset.id||params.get("id")||"",params};
+ const changed=!sameRoute(current,next);
  if(!pop&&next.href!==location.pathname+location.search+location.hash)history.pushState(null,"",next.href);
+ if(!changed)return;
  page=next.page;params=next.params;cat=categories.find(c=>c[0]===page);document.body.dataset.page=page;document.body.dataset.id=next.id;
  for(const k of Object.keys(filters))filters[k]=params.get(k)||"";
- if(dialog.open)dialog.close();document.title=routeTitle(page)+" | AppliKado";render();window.scrollTo(0,0);
+ if(dialog.open)dialog.close();document.title=routeTitle(page)+" | AppliKado";render();window.scrollTo(0,0);if(changed&&!dialog.open)$("#main").focus({preventScroll:true});
+}
+function formSearchParams(form) {
+  const search = new URLSearchParams();
+  for (const [key, value] of new FormData(form)) search.append(key, String(value));
+  return search;
 }
 function updateFilters(form) {
   const data = new FormData(form);
@@ -123,6 +138,7 @@ function updateFilters(form) {
     "",
     location.pathname + (search.size ? "?" + search : ""),
   );
+  params = search;
   $("#output").innerHTML = resultBody(
     filtered(activeRows(), filters),
     s,
@@ -135,7 +151,7 @@ narrowScreen.addEventListener("change", (event) => {
   if (panel) panel.open = !event.matches;
 });
 installImageFallback(document);
-document.addEventListener("change",e=>{if(e.target.closest("#edit")&&e.target.name==="image")previewMedia(e.target);});
+document.addEventListener("change",e=>{const target=e.target;if((target instanceof HTMLInputElement||target instanceof HTMLSelectElement)&&target.closest("#edit")&&target.name==="image")previewMedia(target);});
 document.addEventListener("input", (e) => {
   const form =
     e.target instanceof HTMLElement ? e.target.closest("#filters") : null;
@@ -144,7 +160,7 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element)) return;
-  const a=e.target.closest("a[href]");if(a?.getAttribute("href")==="#main"){e.preventDefault();const main=$("#main");main.tabIndex=-1;main.focus();main.scrollIntoView();return;}if(a&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!a.target&&!a.hasAttribute("download")&&!a.getAttribute("href").startsWith("#")&&parseRoute(a.href,location.href)){e.preventDefault();navigate(a.href);return;}
+  const a=e.target.closest("a[href]");if(a instanceof HTMLAnchorElement){const href=a.getAttribute("href")||"";if(href==="#main"){e.preventDefault();const main=$("#main");main.tabIndex=-1;main.focus();main.scrollIntoView();return;}if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!a.target&&!a.hasAttribute("download")&&!href.startsWith("#")&&parseRoute(a.href,location.href)){e.preventDefault();navigate(a.href);return;}}
   const b = /** @type {HTMLButtonElement} */ (e.target.closest("button"));
   if (!b) return;
   try {
@@ -186,7 +202,9 @@ document.addEventListener("click", (e) => {
       }
       openDialog(
         "Practice application",
-        `<p>${esc(row.title)} · Use fictional details. Nothing leaves this browser.</p><form class="stack" id="apply" data-id="${esc(row.id)}">${field("Demo nickname", "name", s.users.get(s.session)?.name || "")}${area("Why would you like to join?", "message")}<button class="button">Submit practice application</button></form>`,
+        `<p id="dialog-description">${esc(row.title)} · Use fictional details. Nothing leaves this browser.</p><form class="stack" id="apply" data-id="${esc(row.id)}">${field("Demo nickname", "name", s.users.get(s.session)?.name || "")}${area("Why would you like to join?", "message")}<button class="button">Submit practice application</button></form>`,
+        "dialog-description",
+        "#apply textarea[name=message]",
       );
     }
     if (page === "cms" && editor(read())) {
@@ -208,7 +226,8 @@ document.addEventListener("click", (e) => {
         if (row)
           openDialog(
             "Delete this listing?",
-            `<p>${esc(row.title)} will be removed from this browser’s directory.</p><form id="confirm-delete" data-id="${esc(row.id)}"><button>Delete listing</button></form>`,
+            `<p id="dialog-description">${esc(row.title)} will be removed from this browser’s directory.</p><form id="confirm-delete" data-id="${esc(row.id)}"><button>Delete listing</button></form>`,
+            "dialog-description",
           );
       }
     }
@@ -216,11 +235,15 @@ document.addEventListener("click", (e) => {
     errorMessage();
   }
 });
+document.addEventListener("keydown", (event) => {
+  wrapModalTab(event);
+  dismissHeaderDisclosures(event);
+});
 document.addEventListener("submit", (e) => {
   const f = e.target;
   if (!(f instanceof HTMLFormElement) || f.method === "dialog") return;
   e.preventDefault();
-  if(f.id==="calendar-filter"){navigate("/calendar?"+new URLSearchParams(new FormData(f)));return;}
+  if(f.id==="calendar-filter"){navigate("/calendar?"+formSearchParams(f));return;}
   if (!validateForm(f)) return;
   const data = Object.fromEntries(
     [...new FormData(f)].map(([k, v]) => [k, String(v).trim()]),
@@ -241,7 +264,7 @@ document.addEventListener("submit", (e) => {
     }
   try {
     const current = read();
-    if(f.classList.contains("hero-search")){navigate("/explore?"+new URLSearchParams(new FormData(f)));return;}
+    if(f.classList.contains("hero-search")){navigate("/explore?"+formSearchParams(f));return;}
     if (f.id === "filters") {
       updateFilters(f);
       return;
@@ -382,9 +405,9 @@ try {
   );
 }
 
-try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="dark"?"dark":"light";}catch{}
-document.addEventListener("click",e=>{const b=e.target.closest("button.theme-toggle[data-theme],.image-zoom");if(!b)return;if(b.hasAttribute("data-theme")){const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("ak.theme",theme);}catch{}syncTheme();}else{const img=b.querySelector("img");openDialog("Image preview",`<img class="lightbox-image" src="${esc(img.src)}" alt="${esc(img.alt)}">`);}});
+try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="dark"?"dark":"light";}catch{/* Browser storage can be unavailable; keep the page usable. */}
+document.addEventListener("click",e=>{if(!(e.target instanceof Element))return;const b=e.target.closest("button.theme-toggle[data-theme],.image-zoom");if(!(b instanceof HTMLElement))return;if(b.hasAttribute("data-theme")){const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("ak.theme",theme);}catch{/* Browser storage can be unavailable; keep the page usable. */}syncTheme();}else{const img=b.querySelector("img");if(img instanceof HTMLImageElement)openDialog("Image preview",`<img class="lightbox-image" src="${esc(img.src)}" alt="${esc(img.alt)}">`);}});
 
 installGlobalSearch({getRows:()=>read().rows,getContext:()=>({member:Boolean(read().session),online:false}),navigate});
 
-document.addEventListener("click",e=>{if(e.target.closest("[data-home-preview]")){const f=$("#settings");if(f&&validateForm(f))$("#homepage-preview").innerHTML=homepagePreview(Object.fromEntries(new FormData(f)));}});
+document.addEventListener("click",e=>{if(!(e.target instanceof Element))return;if(e.target.closest("[data-home-preview]")){const f=$("#settings");if(f&&validateForm(f))$("#homepage-preview").innerHTML=homepagePreview(Object.fromEntries(new FormData(f)));}});

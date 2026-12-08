@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { matchesListing } from "../src/filter.mjs";
-import { template, render, validate } from "../src/render.mjs";
+import { template, validate } from "../src/render.mjs";
 
 const rows = JSON.parse(
   await readFile(new URL("./fixtures/legacy-opportunities.json", import.meta.url), "utf8"),

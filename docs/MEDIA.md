@@ -20,18 +20,14 @@ Barlow Condensed and DM Sans were distributed through Fontsource. The two SIL Op
 
 `src/media/empty-{saved,applications,notifications,search,calendar,profile}.webp` are six generated illustrations created for AppliKado and converted to compact WebP files. They are decorative, use empty alternative text, and are separate from the existing logo and stock photography assets. Both builds copy these files from `src/media` automatically.
 
-## Phase 19: licensed location photography
+## Phase 19: location photography and attribution
 
-These external thumbnail sources are shown with author and CC BY-SA 4.0 license links in the website. The image host resizes them; CSS may crop them. Local illustrative fallbacks remain available.
+The following original JPEGs were downloaded from the linked Wikimedia Commons file pages and bundled unchanged. Commons identifies each work as the named creator's own photograph and licenses it under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Attribution must name the creator, link the source and license, and avoid implying endorsement. The original files are unmodified; CSS may crop images in page layouts. Any adapted image must be released under the same or a compatible license.
 
-| Subject | Photographer | Source |
-| --- | --- | --- |
-| QCU campus | Gdfrdymldo1999 | https://commons.wikimedia.org/wiki/File:Novaliches_Quezon_City_District_Metro_Manila_17.jpg |
-| Benilde facade | Ralff Nestor Nacor | https://commons.wikimedia.org/wiki/File:De_La_Salle_-_College_of_Saint_Benilde,_Malate,_Manila,_Nov_2026.jpg |
-| San Juan City Hall | Ralff Nestor Nacor | https://commons.wikimedia.org/wiki/File:San_Juan_City_Hall,_Metro_Manila,_Oct_2026.jpg |
+| Filename | Location depicted | Original source URL | Creator | License | Required attribution |
+| --- | --- | --- | --- | --- | --- |
+| `location-qcu.jpg` | Quezon City University, Novaliches, Quezon City; photographed April 19, 2023 | [Commons file page](https://commons.wikimedia.org/wiki/File:Novaliches_Quezon_City_District_Metro_Manila_17.jpg) | Gdfrdymldo1999 | CC BY-SA 4.0 | “Novaliches Quezon City District Metro Manila 17.jpg” by Gdfrdymldo1999, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), [source](https://commons.wikimedia.org/wiki/File:Novaliches_Quezon_City_District_Metro_Manila_17.jpg); original file unmodified. |
+| `location-benilde.jpg` | De La Salle–College of Saint Benilde, Malate, Manila; photographed November 22, 2026 | [Commons file page](https://commons.wikimedia.org/wiki/File:De_La_Salle_-_College_of_Saint_Benilde,_Malate,_Manila,_Nov_2026.jpg) | Ralff Nestor Nacor | CC BY-SA 4.0 | “De La Salle - College of Saint Benilde, Malate, Manila, Nov 2026.jpg” by Ralff Nestor Nacor, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), [source](https://commons.wikimedia.org/wiki/File:De_La_Salle_-_College_of_Saint_Benilde,_Malate,_Manila,_Nov_2026.jpg); original file unmodified. |
+| `location-sanjuan.jpg` | San Juan City Hall, Metro Manila; photographed October 24, 2026 | [Commons file page](https://commons.wikimedia.org/wiki/File:San_Juan_City_Hall,_Metro_Manila,_Oct_2026.jpg) | Ralff Nestor Nacor | CC BY-SA 4.0 | “San Juan City Hall, Metro Manila, Oct 2026.jpg” by Ralff Nestor Nacor, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), [source](https://commons.wikimedia.org/wiki/File:San_Juan_City_Hall,_Metro_Manila,_Oct_2026.jpg); original file unmodified. |
 
-License: https://creativecommons.org/licenses/by-sa/4.0/. Other photographs are illustrative, not pictures of actual applicants or event participants. No organizer poster has been copied.
-
-## Phase 19.1 local-first delivery
-
-Original licensed JPEGs use `src/media/location-qcu.jpg`, `location-benilde.jpg` and `location-sanjuan.jpg` when supplied. The online build attempts to bundle the exact Wikimedia originals; otherwise the renderer tries the remote source and then the labeled stock fallback. See [COPYRIGHT-COMPLIANCE.md](COPYRIGHT-COMPLIANCE.md) for manual download links and license details. `/credits` centralizes attribution and the copyright concern procedure. New editor image associations require declared rights. A declaration is not independent verification.
+Both builds copy these files from `src/media/`; the online build does not download them, and the browser does not contact Wikimedia to display them. If a local image fails, `campus.webp` is the local illustrative fallback. The runtime downloader remains available for explicit manual use only. `/credits` displays creator and license links. New editor image associations require declared rights; a declaration is not independent verification. Other bundled photographs are illustrative, not actual applicants or event participants. No organizer poster has been copied.

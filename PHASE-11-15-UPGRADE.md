@@ -1,5 +1,7 @@
 # AppliKado — phases 11–15 update
 
+> **Historical patch notes:** This is a point-in-time patch record. Its migration, credential and upload instructions may be superseded. Do not apply it as a current upgrade procedure; use [Deployment](docs/DEPLOYMENT.md) and inspect the current migrations first.
+
 Baseline: version 6.0 full archive + photo caption fix + 10.0 patch, not an independently retrieved GitHub checkout. Merge into the existing folder; retain `.git`, `.env` and all untouched files. Review local custom changes before replacing files.
 
 ## Before updating

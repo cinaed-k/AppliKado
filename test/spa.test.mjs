@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseRoute,routeTitle} from '../src/router.mjs';
+import {parseRoute,routeTitle,sameRoute} from '../src/router.mjs';
 import {header} from '../src/public.mjs';
 import {safeNext} from '../src/validation.mjs';
 const base='https://applikado.example/';
@@ -12,6 +12,15 @@ test('clean paths and legacy links resolve to the same virtual route',()=>{
  assert.equal(parseRoute('/cms?tab=drafts',base).params.get('tab'),'drafts');
  assert.equal(parseRoute('/profile',base).page,'profile');
  assert.equal(routeTitle('profile'),'Your profile');
+});
+test('route equality ignores query ordering but detects relevant query and listing changes',()=>{
+ const first=parseRoute('/explore?query=design&category=Scholarship',base);
+ const reordered=parseRoute('/explore?category=Scholarship&query=design',base);
+ const changedQuery=parseRoute('/explore?query=internship&category=Scholarship',base);
+ assert.equal(sameRoute(first,reordered),true);
+ assert.equal(sameRoute(first,changedQuery),false);
+ assert.equal(sameRoute(parseRoute('/opportunity?id=real-benilde-honors-2027',base),parseRoute('/opportunity?id=real-benilde-hope-2027',base)),false);
+ assert.equal(sameRoute(first,parseRoute('/about',base)),false);
 });
 test('reject external, asset and unknown route destinations',()=>{
  for(const href of ['https://other.example/explore','/assets/test.js','/unknown','/nested/explore'])assert.equal(parseRoute(href,base),null);

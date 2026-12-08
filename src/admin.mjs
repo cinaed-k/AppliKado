@@ -44,8 +44,7 @@ export function cms(s, params) {
     return `<section class="wrap page">${sectionTitle("CMS demonstration", "Editor workspace")}<p>Choose the editor persona to manage local listings. Roles simulate permissions for this academic exercise.</p>${btn("login.html?next=cms", "Choose demo persona")}</section>`;
   let tab = params.get("tab") || "overview";
   if ((!tabs.some((t) => t[0] === tab) && tab !== "edit")||(!s.online&&["trash","history","backup"].includes(tab))) tab = "overview";
-  const live = s.rows.filter((r) => r.status === "published"&&!r.trashed_at&&(!r.publish_at||Date.parse(r.publish_at)<=Date.now())),
-    drafts = s.rows.filter((r) => r.status === "draft"&&!r.trashed_at);
+  const drafts = s.rows.filter((r) => r.status === "draft"&&!r.trashed_at);
   let content = "";
   if (tab === "overview") content = editorialDashboard(s);
   if(tab==="approvals")content=`<h2>Editorial approvals</h2><p>Editors can submit a draft for review. Requested or returned drafts cannot be published until a designated administrator approves them. Existing direct publishing remains available for other listings.</p>${s.rows.filter(r=>!r.trashed_at&&["requested","changes_requested","approved"].includes(r.review_state)).map(r=>`<article class="adminrow"><div><h3>${esc(r.title)}</h3><small>${esc(r.review_state.replaceAll("_"," "))}</small></div><div class="actions"><a href="/cms?tab=edit&id=${encodeURIComponent(r.id)}">Edit</a>${s.users.get(s.session)?.is_admin&&r.review_state==="requested"?`<button data-approve="${esc(r.id)}">Approve</button><button data-request-changes="${esc(r.id)}">Request changes</button>`:""}</div></article>`).join("")||"<p>No listings in the review workflow.</p>"}`;

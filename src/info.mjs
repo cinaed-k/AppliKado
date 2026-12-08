@@ -1,4 +1,4 @@
-import { emptyState, btn, esc, photo, sectionTitle, option, closed, prettyDate, url, listingPhoto, publicListing, resourceLinks, campusPhoto, campusCredit } from "./catalog.mjs";
+import { emptyState, btn, esc, sectionTitle, option, closed, prettyDate, url, listingPhoto, publicListing, resourceLinks, campusPhoto, campusCredit } from "./catalog.mjs";
 export const field = (
   label,
   name,

@@ -1,5 +1,7 @@
 # AppliKado 10.0 — combined student experience, CMS and production-polish upgrade
 
+> **Historical patch notes:** This document records an earlier 10.0 patch and schema state. Do not follow its migration or deployment steps on the current project without reviewing the current migration history. See [Deployment](docs/DEPLOYMENT.md) for current operating instructions.
+
 ## Install (updated files only)
 1. Save a backup or commit current work. This patch is relative to AppliKado 6.0 **with the photo-caption fix**. Keep `.env`, `.git`, existing photos and all unmodified files. Extract at the project root, not into a nested folder.
 2. In Supabase SQL Editor, run the included `supabase/migrations/202612070004_platform_upgrade.sql` **once** after migrations 001–003. It is transactional and additive. Do not rerun seed.sql or the original migrations. New schema is required before the new app is deployed; if SQL fails, don't deploy until resolved. The migration adds tracker records, listing history, member-view counts, scheduling/trash fields, preferred location and avatar Storage. Existing database contents are preserved. The previous client does not enforce the new visibility filters for editor sessions, so use the new build after migration.

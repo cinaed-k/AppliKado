@@ -1,5 +1,7 @@
 # Development progress
 
+Entries below are dated project-history records, not a substitute for current operating instructions. Current application release metadata is `20.0.0` in `package.json`; the optional motion layer reports its independent subsystem revision `20.3` in `src/motion.mjs`. For current architecture and setup, see `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`. Later Phase 2A and 2B entries supersede earlier notes that route pages or location photos were not locally generated/bundled.
+
 ## December 7, 2026 — AppliKado rebrand
 
 Renamed the public and editorial experience, package metadata, local browser namespace, setup utility, Supabase schema identifiers and deployment documentation. Added a new A-and-checkmark wordmark symbol, matching SVG favicon and page metadata. Rebuilt the 56 static pages. Included the online source, SQL migration and seed for easy access; the setup utility enables the online build. Preserved the 41 fictional listings and existing layout and features. All 11 Node regression tests passed. The installer ran successfully twice in an isolated project and generated online modules passed Node syntax checks. Live Supabase credentials were not provided, so the online build and database integration were not exercised. Browser smoke testing was blocked by the environment; outdated screenshots were removed. The earlier checks below describe the prior project revision, not new browser verification.
@@ -81,3 +83,21 @@ Implemented atomic profile RPC (migration 007), bounded Supabase fetch/route rea
 - CMS overview: responsive KPI cards, publication/category/submission charts and real 14-day member listing-day counts.
 - Optional Web Push: per-device opt-in, revocation, generic service-worker alerts, protected scheduled Supabase worker. Deployment and consent are required; not verified live.
 - Final release handover and demonstration/acceptance checklist: `docs/FINAL-RELEASE.md`.
+
+## Phase 2A: Public route rendering
+- Offline and online builds now emit seeded HTML for the five category routes and published listing-ID.html detail routes, plus a static 404.html.
+- Shared route rendering retains the SPA entrypoints, route metadata, escaping and client-side navigation. Query-based opportunity URLs remain SPA-compatible.
+- Added build-level tests that run both production builds and inspect their generated category, detail and not-found pages before JavaScript.
+
+## Phase 2B: Local location media
+- Added the three verified CC BY-SA 4.0 Wikimedia Commons originals to `src/media/` with per-file attribution and license records in `docs/MEDIA.md`.
+- Location photos now load from local files with the bundled illustrative campus photo as a local fallback. Both builders require and copy all three files; the online build no longer downloads images.
+- Updated media rights guidance and generated-build tests for local assets, category/detail image references, accessible fallback behavior and offline availability.
+
+## Phase 2C: Documentation consistency
+- Reconciled the current architecture, security boundaries, build commands and hosting instructions with the offline/demo and online implementations.
+- Marked earlier patch and acceptance documents as historical where their migration, SPA output, or external-image instructions have been superseded. No application code, dependency metadata, database schema, or policies were changed for this documentation pass.
+
+## Phase 3D-4: Visual accessibility contrast (2026-12-09)
+- Added explicit contrast-safe placeholder, control-boundary, dark navigation, focus-indicator and editorial chart colors while preserving the previously verified muted-text tokens.
+- Added WCAG contrast regression tests for light and dark surfaces.

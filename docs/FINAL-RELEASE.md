@@ -1,10 +1,12 @@
 # AppliKado 20.0 — final release and handover
 
+Application release version: `20.0.0` (`package.json`). This is a dated release handover; use [the current deployment guide](DEPLOYMENT.md) for build and hosting instructions. The current builds include generated category/detail route HTML and the tracked local location images, so older statements later in this handover about a single SPA shell or missing photo binaries are superseded.
+
 Independent academic CMS by Quezon City University, BS Computer Science, SBCS1A. Purpose: reduce the information gap for Filipino students by centralizing discovery, preference-based matching, saved deadlines, preparation and official application links. Editors manage the shared catalog, media rights, homepage, submissions and backups. AppliMatch is a relevance score, not an eligibility or acceptance decision. The platform is not affiliated with listed organizers. Practice applications remain academic submissions.
 
 ## Install (baseline 19.1)
 1. Back up the Supabase project. Run `supabase/migrations/202612080010_final_release.sql` once, after migrations 001–009. It preserves existing records, extends the editor metrics RPC and adds opt-in push tables/functions. Verify the SQL runs successfully before deploying the updated app.
-2. Upload this patch into the matching GitHub paths in a single commit (including new modules). Confirm GitHub Actions `verify` passes and review the Vercel preview before production. Do not overwrite existing .env, media or logos. No new image binaries are included. Phase 19.1's optional manual location-photo installation remains applicable.
+2. The original 20.0 rollout used a reviewed GitHub change and Vercel preview. This repository now has a `quality` GitHub Actions workflow; see [Deployment](DEPLOYMENT.md). Preserve local `.env` files. The three location JPEGs are included under `src/media/` and are copied by both builds; their credits are in [MEDIA.md](MEDIA.md).
 3. Device push is optional; the rest of the site works without it. Do not promise push delivery until the following setup and device tests pass.
 
 ## Enable Web Push (one-time setup)

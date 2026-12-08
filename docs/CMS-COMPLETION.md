@@ -1,5 +1,7 @@
 # Phase 17 — CMS completion
 
+> **Historical feature and migration record:** This describes the Phase 17 implementation checkpoint. Its instruction to apply migration 006 is historical and must not be repeated blindly. Check `supabase/migrations/` and the target project's applied migrations; current setup guidance is in [Deployment](DEPLOYMENT.md).
+
 ## Install
 
 Baseline: AppliKado 16.0 Final UI Polish (includes responsive update). Apply the Phase 17 SQL migration **before** deploying these changed files. In Supabase SQL Editor create a new query, paste `supabase/migrations/202612080006_cms_completion.sql`, run it and confirm success. Do not rerun seed.sql or previous migrations. The transaction preserves current rows and existing RLS, and can be rerun. The new functions are accessible only to authenticated active editors. Then upload all supplied changed/new files to their respective paths in GitHub. Vercel should build as before. Keep `.env`, logo files and images unchanged.

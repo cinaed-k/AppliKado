@@ -6,4 +6,4 @@ for(const name of required)await access(new URL(name,root));
 const pkg=JSON.parse(await readFile(new URL("package.json",root),"utf8"));
 if(!pkg.scripts?.["build:online"])throw Error("The online build command is missing.");
 console.log("AppliKado online edition is ready. Existing files and credentials were not changed.");
-console.log("Copy your existing .env into this folder, run npm install, npm run build:online, then npm start.");
+console.log("Copy your existing .env into this folder if needed, run npm ci, npm run build:online, then npm start. See docs/DEPLOYMENT.md for current guidance.");

@@ -1,22 +1,26 @@
 # AppliKado 20.0
 
+Application release version: `20.0.0` (`package.json`). The optional motion subsystem has its own revision number; `20.3` in `src/motion.mjs` is not the application release version.
+
 An independent student-centered opportunity directory and content management system by Quezon City University, BS Computer Science, SBCS1A. Discover scholarships, internships, competitions, webinars and courses; save opportunities, explore preference-based AppliMatch recommendations, track deadlines and prepare applications. Source-linked opportunities lead to official organizers. Practice submissions are classroom exercises, not real applications. Unsourced entries may be fictional.
 
 ## Editions
-- **Online**: Vercel-hosted SPA with Supabase Auth, database and Storage. Authorized editors manage listings, drafts, revisions, rights information, homepage and editorial analytics. Optional Web Push uses a scheduled Supabase Edge Function.
+- **Online**: static SPA deployed through Netlify or Vercel, with Supabase Auth, database and Storage. Authorized editors manage listings, drafts, revisions, rights information, homepage and editorial analytics. Optional Web Push uses a scheduled Supabase Edge Function.
 - **Offline demo**: browser-local data and demonstration accounts; no live account verification, shared database or external notifications. The directory contains a curated snapshot and may have outdated deadlines.
 
-## Existing deployment (19.1 → 20.0)
-See [Final release and handover](docs/FINAL-RELEASE.md). Back up the existing database, apply `supabase/migrations/202612080010_final_release.sql`, then upload the updated files to their corresponding GitHub paths. Do not reseed or reset the existing database. Web Push requires a separate optional setup, described in the handover. For a new installation, apply the numbered migrations in order and use the deployment guide in `docs/` as historical setup context; the final-release guide supersedes older feature descriptions.
+Static builds include pre-rendered HTML for all five category routes and seeded listing-ID.html opportunity routes, plus a 404.html fallback. Clean category paths and their .html aliases share the same content. Query-based /opportunity?id=... links remain supported by the SPA; static hosts cannot select different HTML files by query value, so generated seeded detail links use the listing-ID paths.
+
+## Current setup and release notes
+Use [Development and deployment](docs/DEPLOYMENT.md) for current local, Netlify and Vercel instructions, and [Architecture](docs/ARCHITECTURE.md) for the two editions and their trust boundaries. [Final release and handover](docs/FINAL-RELEASE.md) records the 20.0 release and its migration; check the target Supabase project's applied migration state before applying any SQL. Never reset or reseed an existing project as a routine upgrade step.
 
 ## Local development (Node.js 22+)
 ```sh
 npm ci
 npm test
-npm run build
-npm start
+npm run dev
 ```
-For the online edition, configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` privately using `.env.example` as a reference, then run `npm run build:online`. Only the publishable key belongs in the browser. Never commit private credentials. The optional location-photo downloader has local fallbacks; see the Phase 19.1 media guide and Credits page.
+
+`npm run dev` builds and serves the offline/demo edition on loopback. To create its static output without starting the server, run `npm run build`. For an online build, configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` using `.env.example`, then run `npm run build:online`. The publishable key is intentionally included in the browser build; service-role and other privileged secrets must remain server-side. `npm start` serves the existing `dist/` output and does not build an edition. The three location photos are bundled locally; builds and runtime rendering do not download them. See [Media credits](docs/MEDIA.md).
 
 ## Project structure
 - `src/`: native browser modules, responsive styles, licensed media and illustrations.
@@ -24,6 +28,8 @@ For the online edition, configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` 
 - `supabase/migrations/`: additive database schema and safeguards.
 - `supabase/functions/send-reminders/`: optional private scheduled push worker.
 - `scripts/`, `test/`, `.github/workflows/`: build and regression checks.
-- `docs/FINAL-RELEASE.md`: installation, privacy, notification configuration, live acceptance checklist and classroom demonstration sequence.
+- `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`: current architecture and operating instructions.
+- `docs/FINAL-RELEASE.md`: dated 20.0 release handover, migration record, privacy, optional notification setup and acceptance checklist.
+- `docs/MEDIA.md`: media sources, licenses and required attribution.
 
 Live testing remains the project team's responsibility. Verify official source links, image licenses, database permissions, real registration/email behavior, supported devices and deployment before presenting. The final release is a code milestone, not certification of a production service.

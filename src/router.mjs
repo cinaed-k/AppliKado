@@ -14,6 +14,14 @@ export function parseRoute(input,base='https://applikado.invalid/'){
  }catch{return null;}
 }
 export const routeTitle=p=>categories.find(c=>c[0]===p)?.[1]||({index:'Find your next opportunity',explore:'Explore opportunities',saved:'Saved opportunities',opportunity:'Opportunity details',login:'Sign in',register:'Create an account',profile:'Your profile',dashboard:'Student dashboard',applications:'My applications',cms:'Editorial desk',contact:'Contact',about:'About us',resources:'Student resources',deadlines:'Upcoming deadlines',faq:'FAQs',match:'AppliMatch',notifications:'Notifications',calendar:'Opportunity calendar',organizations:'Organizations',privacy:'Privacy notice',terms:'Terms of use',credits:'Copyright & media credits','forgot-password':'Reset your password','reset-password':'Choose a new password','not-found':'Page not found',onboarding:'Set up your profile',toolkit:'Application toolkit'}[p]);
+function sortedParams(params){
+ return [...params].sort(([leftKey,leftValue],[rightKey,rightValue])=>leftKey<rightKey?-1:leftKey>rightKey?1:leftValue<rightValue?-1:leftValue>rightValue?1:0);
+}
+export function sameRoute(current,next){
+ if(!current||!next||current.page!==next.page||current.id!==next.id)return false;
+ const left=sortedParams(current.params),right=sortedParams(next.params);
+ return left.length===right.length&&left.every(([key,value],index)=>key===right[index][0]&&value===right[index][1]);
+}
 export function rewriteLinks(root,base=document.baseURI){
  for(const a of root.querySelectorAll('a[href]')){
   const href=a.getAttribute('href');if(!href||href.startsWith('#')||a.hasAttribute('download'))continue;

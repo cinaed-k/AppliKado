@@ -1,6 +1,6 @@
 # AppliKado — academic project presentation
 
-**Developed by:** Quezon City University, BS Computer Science, SBCS1A. Add actual team names and course/instructor details before submission. AppliKado is an academic demonstration, not an official QCU service. The seeded listings are fictional.
+**Developed by:** Quezon City University, BS Computer Science, SBCS1A. Add actual team names and course/instructor details before submission. AppliKado is an academic demonstration, not an official QCU service. The seeded catalog includes source-linked opportunities and demo examples; verify each listing's source and deadline. Practice submissions are classroom exercises and are not sent to organizers.
 
 ## Problem and objectives
 Students often encounter opportunities across disconnected sources. AppliKado collects example scholarships, internships, competitions, events and free courses in one searchable directory. It demonstrates how a content management system can support discovery, personalization and editorial maintenance. The objective is to reduce discovery friction and help students prepare; no claim is made that sample applications reach real organizations.
@@ -8,14 +8,14 @@ Students often encounter opportunities across disconnected sources. AppliKado co
 ## System architecture
 ```mermaid
 flowchart LR
-  B[Student or editor browser] --> V[Vercel static SPA]
+  B[Student or editor browser] --> V[Netlify or Vercel static SPA]
   B --> A[Supabase Auth]
   B --> P[Supabase PostgREST / RPC]
   P --> D[(PostgreSQL with RLS)]
   B --> S[Supabase Storage]
   G[GitHub source repository] --> V
 ```
-Native JavaScript handles routes and partial rendering. A publishable browser key identifies the project; Supabase session and RLS authorize access. Vercel builds the static files from GitHub. Editorial actions use Supabase directly, not a GitHub redeploy. Storage holds public listing images and optional avatars. An offline edition demonstrates basic workflows with browser storage.
+Native JavaScript handles routes and partial rendering. Shared build modules generate seeded public category and detail pages before JavaScript starts. A publishable browser key identifies the project; Supabase session and RLS authorize online data access. Netlify or Vercel builds the static online files from GitHub. Editorial actions use Supabase directly, not a GitHub redeploy. Storage holds public listing images and optional avatars. The separate offline/demo edition uses local JSON and origin-scoped browser storage; its demo roles are not security controls.
 
 ## Database model (simplified)
 ```mermaid

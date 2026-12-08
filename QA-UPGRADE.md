@@ -1,5 +1,7 @@
 # Upgrade verification
 
+> **Historical verification record:** These results describe an earlier upgrade and test suite. For current commands and remaining manual checks, see [Deployment](docs/DEPLOYMENT.md), [QA](docs/QA.md), and [Test acceptance](docs/TEST-ACCEPTANCE.md).
+
 - Node automated tests: 18/18 passed (original 11 and 7 new checks).
 - Offline build: 56 pages generated successfully.
 - Online build: 56 pages generated successfully using the exact Supabase JS browser distribution from the supplied archive and dummy local build credentials.

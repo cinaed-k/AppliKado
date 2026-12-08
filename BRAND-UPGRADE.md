@@ -1,5 +1,7 @@
 # AppliKado 15.2 — Official branding
 
+> **Historical patch notes:** This file describes an earlier 15.2 patch and is not a current installation guide. Use [the README](README.md), [architecture guide](docs/ARCHITECTURE.md), and [deployment guide](docs/DEPLOYMENT.md) for the current project.
+
 This cumulative patch includes the 15.1 UI fixes plus the new supplied AppliKado logo assets. Apply on top of version 15.0 or 15.1. The original logo artwork is retained; white margins are trimmed, background pixels are made transparent, and the standalone symbol is resized for browser/PWA use.
 
 - Primary logo: light navbar.

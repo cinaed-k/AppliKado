@@ -6,13 +6,15 @@ import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
 import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
 import {connect} from "./backend.mjs";
+import {hydrateOpportunityContent} from "../src/opportunity-content.mjs";
+import {canRestoreFocus,dismissHeaderDisclosures,focusElement,wrapModalTab} from "../src/keyboard.mjs";
 import {mediaRightsForSave,esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl,resourceLinks} from "../src/catalog.mjs";
 import {home,homeFeatured,homeAccountAction,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
 import {info,field,area} from "../src/info.mjs";
 import {cms} from "../src/admin.mjs";
 import {validateForm,authError,safeNext} from "../src/validation.mjs";
 import {prepareImages,previewMedia,clearPreviews,installImageFallback} from "../src/uploads.mjs";
-import {parseRoute,routeTitle,rewriteLinks} from "../src/router.mjs";
+import {parseRoute,routeTitle,rewriteLinks,sameRoute} from "../src/router.mjs";
 const $=selector=>document.querySelector(selector);
 installImageFallback(document);
 let initial=parseRoute(location.href,location.href)||parseRoute("/not-found",location.href),page=initial.page,params=initial.params;
@@ -30,7 +32,7 @@ function syncConnection(){connection.hidden=navigator.onLine!==false;connection.
 window.addEventListener('online',syncConnection);window.addEventListener('offline',syncConnection);syncConnection();
 let catalogCache=null,catalogTask=null,catalogGeneration=0;
 function invalidateCatalog(){catalogCache=null;catalogTask=null;catalogGeneration++;}
-let recoverySession=false;
+let recoverySession=false,dialogOpener=null,pendingDialogOpener=null;
 const publicDir=p=>p!=="saved"&&isDir(p);
 const staticPage=p=>["about","resources","faq","privacy","terms","credits","not-found","forgot-password","reset-password"].includes(p);
 const filters={};
@@ -42,10 +44,22 @@ const active=()=>state.users.get(state.session)?.active===true;
 const currentUrl=()=>location.pathname+location.search;
 function toast(message,kind="success"){showFeedback($("#toast"),message,kind);clearTimeout(timer);timer=setTimeout(()=>$("#toast").textContent="",kind==="error"?6500:4000);}
 function pane(title,body){return '<section class="wrap page prose">'+sectionTitle("AppliKado",title)+body+'</section>';}
+function hasSeededOpportunity(id){
+ const main=$("#main");
+ return Boolean(id&&main?.querySelector(".detailgrid .page-title h1")&&[...main.querySelectorAll("[data-apply]")].some(button=>button.dataset.apply===id));
+}
+function updateRouteTitle(){
+ const id=document.body.dataset.id||params.get("id");
+ if(page==="opportunity"&&hasSeededOpportunity(id))return;
+ document.title=routeTitle(page)+" | AppliKado";
+}
+function disableStaleOpportunityActions(){
+ document.querySelectorAll("#main [data-apply],#main [data-save],#main [data-share],#main [data-report]").forEach(button=>{button.disabled=true;});
+}
 function authLink(kind){return kind+".html?next="+encodeURIComponent(currentUrl());}
 function accountGate(title,description){if(state.session)return pane(title,'<p>Your account is inactive or its profile is unavailable. Please retry or contact the editorial team.</p><button data-retry>Retry account</button> <button data-logout>Sign out</button>');if(state.authState==="error")return pane(title,'<p>Could not verify your account. Please retry.</p><button data-retry>Retry account</button>');return guestGate(title,description);}
 function askAuth(action){
- formDialog("Sign in to continue",'<p>'+esc(action)+' is available to registered students. Create a free account or sign in to pick up where you left off.</p><div class="actions auth-actions">'+btn(authLink("login"),"Sign in")+'<a class="secondary-button" href="'+esc(authLink("register"))+'">Create an account</a></div>');
+ formDialog("Sign in to continue",'<p id="dialog-description">'+esc(action)+' is available to registered students. Create a free account or sign in to pick up where you left off.</p><div class="actions auth-actions">'+btn(authLink("login"),"Sign in")+'<a class="secondary-button" href="'+esc(authLink("register"))+'">Create an account</a></div>',{descriptionIds:["dialog-description"]});
 }
 async function membership(action){
  if(!identityReady)await (identityPromise||loadIdentity());
@@ -58,9 +72,48 @@ function authPage(){
  if(state.session&&!user)return pane("Your account",'<p>Your account profile is unavailable. Please retry or contact the editorial team.</p><button data-retry>Retry</button><button data-logout>Sign out</button>');
  if(user)return pane("Your account",'<p>Signed in as <strong>'+esc(user.name)+'</strong> · '+esc(user.role)+'</p><div class="actions">'+(user.active?btn("saved.html","Saved opportunities"):"<p>This account is inactive.</p>")+(user.active&&user.role==="editor"?btn("cms.html","Editorial desk"):"")+'<button data-logout>Sign out</button></div>');
  const reg=page==="register",next=safeNext(params.get("next"),location.href),suffix=next?"?next="+encodeURIComponent(next):"";
- return '<section class="wrap page auth-layout"><div class="auth-aside"><p class="eyebrow">Your next step</p><h1>Make opportunity<br>yours.</h1><p>Save programs you love, practise applying and keep your shortlist across devices.</p><img src="media/studio.webp" alt="Students collaborating at a library table"></div><div class="auth-card"><p class="eyebrow">Student account</p><h2>'+(reg?"Create your account":"Welcome back")+'</h2><p>Sign in with a password, or request a secure email link.</p><form class="stack" id="email">'+(reg?'<label>Display name<input name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your name"></label>':"")+'<label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label><label>Password<input type="password" name="password" minlength="8" maxlength="128" autocomplete="'+(reg?"new-password":"current-password")+'"></label><button class="button" name="method" value="password">'+(reg?'Create account':'Sign in')+'</button><button type="submit" name="method" value="link" formnovalidate>Email my sign-in link</button></form><p><a href="/forgot-password">Forgot password?</a></p>'+(document.body.dataset.google==="true"?'<button data-google>Continue with Google</button>':"")+'<p class="form-note">'+(reg?'Already registered? <a href="login.html'+esc(suffix)+'">Sign in</a>':'New to AppliKado? <a href="register.html'+esc(suffix)+'">Create an account</a>')+'</p></div></section>';
+ return '<section class="wrap page auth-layout"><div class="auth-aside"><p class="eyebrow">Your next step</p><h1>Make opportunity<br>yours.</h1><p>Save programs you love, practise applying and keep your shortlist across devices.</p><img src="media/studio.webp" alt="Students collaborating at a library table"></div><div class="auth-card"><p class="eyebrow">Student account</p><h2>'+(reg?"Create your account":"Welcome back")+'</h2><p>Sign in with a password, or request a secure email link.</p><form class="stack" id="email">'+(reg?'<label>Display name<input name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your name"></label>':"")+'<label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label><label>Password<input id="auth-password" type="password" name="password" minlength="8" maxlength="128" autocomplete="'+(reg?"new-password":"current-password")+'" aria-describedby="password-error"></label><p class="form-error" id="password-error" hidden></p><button class="button" name="method" value="password">'+(reg?'Create account':'Sign in')+'</button><button type="submit" name="method" value="link" formnovalidate>Email my sign-in link</button></form><p><a href="/forgot-password">Forgot password?</a></p>'+(document.body.dataset.google==="true"?'<button data-google>Continue with Google</button>':"")+'<p class="form-note">'+(reg?'Already registered? <a href="login.html'+esc(suffix)+'">Sign in</a>':'New to AppliKado? <a href="register.html'+esc(suffix)+'">Create an account</a>')+'</p></div></section>';
 }
-function formDialog(title,body){const d=$("#dialog");d.innerHTML='<h2 id="dialog-title">'+esc(title)+'</h2>'+body+'<form method="dialog"><button autofocus>Cancel</button></form>';rewriteLinks(d);if(!d.open)d.showModal();}
+/** @param {{descriptionIds?: string[], focusSelector?: string}} [options] */
+function formDialog(title,body,{descriptionIds=[],focusSelector=""}={}){
+ const d=$("#dialog");
+ d.removeAttribute("aria-describedby");
+ d.innerHTML='<h2 id="dialog-title">'+esc(title)+'</h2>'+body+'<form method="dialog"><button autofocus>Cancel</button></form>';
+ const validDescriptionIds=descriptionIds.filter(id=>[...d.querySelectorAll("[id]")].some(element=>element.id===id));
+ if(validDescriptionIds.length)d.setAttribute("aria-describedby",validDescriptionIds.join(" "));
+ if(!d.open)dialogOpener=pendingDialogOpener||((document.activeElement instanceof HTMLElement)?document.activeElement:null);
+ rewriteLinks(d);
+ if(!d.open)d.showModal();
+ const target=focusSelector?d.querySelector(focusSelector):null;
+ if(target instanceof HTMLElement)focusElement(target);
+ pendingDialogOpener=null;
+}
+const dialog=$("#dialog");
+dialog.addEventListener("close",()=>{
+ const opener=dialogOpener;dialogOpener=null;
+ if(opener instanceof HTMLElement&&canRestoreFocus(opener))focusElement(opener);
+});
+function passwordError(input,message){
+ if(!(input instanceof HTMLInputElement))return;
+ const error=$("#password-error");
+ input.setAttribute("aria-invalid","true");
+ if(error){error.hidden=false;error.textContent=message;}
+}
+function passwordTooShort(input){return input.value.length>0&&input.value.length<input.minLength;}
+function clearPasswordError(input){
+ if(!(input instanceof HTMLInputElement))return;
+ input.removeAttribute("aria-invalid");
+ const error=$("#password-error");
+ if(error){error.hidden=true;error.textContent="";}
+}
+let successId=0;
+function successRegion(title,message,linkText=""){
+ const id="interaction-success-"+(++successId),region=document.createElement("section");region.className="form-success";region.tabIndex=-1;region.setAttribute("role","region");
+ const heading=document.createElement("h3");heading.textContent=title;region.setAttribute("aria-labelledby",id+"-title");heading.id=id+"-title";
+ const description=document.createElement("p");description.textContent=message;description.id=id+"-description";region.setAttribute("aria-describedby",id+"-description");region.append(heading,description);
+ if(linkText){const link=document.createElement("a");link.href=location.pathname+location.search;link.textContent=linkText;region.append(link);rewriteLinks(region);}
+ return region;
+}
 let previousNav="";
 function syncTheme(){const dark=document.documentElement.dataset.theme==="dark";const label=dark?"Switch to light mode":"Switch to dark mode";document.querySelectorAll("button.theme-toggle[data-theme]").forEach(b=>{b.setAttribute("aria-label",label);b.title=label;});}
 function updateHomeAccount(){const el=$("#home-account-action");const content=homeAccountAction(state);if(el&&el.dataset.content!==content){el.innerHTML=content;el.dataset.content=content;rewriteLinks(el);}}
@@ -105,7 +158,7 @@ function renderContent(){
  if(page==="opportunity"){
   const id=document.body.dataset.id||params.get("id");content=detail(id,state);
   if(state.applications.includes(id))content=content.replace(/<button class="button" data-apply="[^"]*"[^>]*>.*?<\/button>/,'<button class="button" disabled>Application submitted</button>');
-  document.title=(state.rows[0]?.title||"Opportunity details")+" | AppliKado";
+  document.title=(state.rows.find(r=>r.id===id)?.title||"Listing unavailable")+" | AppliKado";
  }else if(accountPages.includes(page)){
   if(!state.session)content=accountGate("Your student space","Sign in to access your dashboard, profile and applications.");
   else if(!member?.active)content=authPage();
@@ -122,6 +175,7 @@ function renderContent(){
  else if(page==="forgot-password")content=pane("Reset your password",'<form id="recovery" class="stack"><label>Email<input type="email" name="email" required autocomplete="email"></label><button class="button">Send recovery email</button></form>');
  else if(page==="reset-password")content=pane("Choose a new password",recoverySession?'<form id="reset-password" class="stack"><label>New password<input type="password" name="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>Confirm password<input type="password" name="confirm" required autocomplete="new-password"></label><button class="button">Update password</button></form>':'<p>Open a valid password recovery link to continue.</p><a href="/forgot-password">Request recovery email</a>');
  else content=info(page,state);
+ if(page==="opportunity"&&$("#main").innerHTML===content)return;
  $("#main").innerHTML=content;
  // Keep a safe same-site destination on account-gate links.
  if(!active()&&["saved","contact","cms",...accountPages].includes(page))for(const a of $("#main").querySelectorAll('a[href="login.html"],a[href="register.html"]'))a.href=authLink(a.getAttribute("href").split(".")[0]);
@@ -155,12 +209,20 @@ function pageShell(){
  if(page==="index"){$("#main").innerHTML=home(state);}
  else if(publicDir(page))directoryShell();
  else if(staticPage(page)||page==="deadlines")render();
+ else if(page==="opportunity"){
+  const id=document.body.dataset.id||params.get("id");
+  if(!hasSeededOpportunity(id))$("#main").innerHTML=pane(routeTitle(page),loadingResults("Loading content…"));
+ }
  else $("#main").innerHTML=pane(routeTitle(page),loadingResults("Loading content…"));
  rewriteLinks($("main"));
 }
 async function loadRoute({reloadIdentity=false}={}){
  const version=++routeVersion,p=page,id=document.body.dataset.id||params.get("id");
  const cached=publicDir(p)&&catalogCache&&Date.now()-catalogCache.at<60000?catalogCache.rows:null;state.loading=!cached;state.rows=cached||[];$("#warning").textContent="";
+ if(p==="opportunity"&&hasSeededOpportunity(id)){
+  disableStaleOpportunityActions();
+  $("#warning").textContent="Checking the current listing. Actions are temporarily unavailable.";
+ }
  if(isDir(p)&&p!=="saved")directoryShell();
  if(p==="saved"&&identityReady)directoryShell();
  if(p==="saved"&&!identityReady)$("#main").innerHTML=pane("Your saved opportunities",loadingResults("Checking your account…"));
@@ -186,6 +248,38 @@ async function loadRoute({reloadIdentity=false}={}){
   // Public catalog requests do not wait for account or CMS data.
   const authNeeded=["saved","cms"].includes(p);
   const rowsTask=authNeeded?authTask.then(()=>service.catalog(p,state,id)):publicDir(p)?publicCatalog():p==="opportunity"&&catalogCache&&Date.now()-catalogCache.at<60000&&catalogCache.rows.some(r=>r.id===id)?Promise.resolve(catalogCache.rows.filter(r=>r.id===id)):service.catalog(p,state,id);
+  if(p==="opportunity"){
+   const seeded=hasSeededOpportunity(id);
+   const result=await hydrateOpportunityContent({id,hasSeededContent:seeded,load:()=>deadline(rowsTask),apply:update=>{
+    if(version!==routeVersion)return;
+    state.loading=false;
+    if(update.kind==="live")state.rows=[update.row];
+    else state.rows=[];
+   }});
+   if(version!==routeVersion)return;
+   state.loading=false;
+   if(result.kind!=="seeded")$("#warning").textContent="";
+   if(result.kind==="seeded"){
+    disableStaleOpportunityActions();
+    $("#warning").innerHTML="Live opportunity details could not be refreshed. Showing the published snapshot. "+esc(authError(result.error))+" <button type=\"button\" data-retry>Try again</button>";
+    return;
+   }
+   if(result.kind==="failed"){
+    const retry='<div class="empty error-state" role="alert"><h2>Could not load this content</h2><p>'+esc(authError(result.error))+'</p><button data-retry>Try again</button></div>';
+    $("#main").innerHTML=pane("Content unavailable",retry);
+    document.title="Content unavailable | AppliKado";
+    return;
+   }
+   render();
+   if(result.kind==="unavailable")document.title="Listing unavailable | AppliKado";
+   if(state.accountError)$("#warning").textContent="Some account information is unavailable. Retry before modifying saved items or applications.";
+   if(result.kind==="live")authTask.then(()=>{
+    if(version!==routeVersion||page!=="opportunity"||(document.body.dataset.id||params.get("id"))!==id)return;
+    render();trackRecent(id);
+    if(state.accountError)$("#warning").textContent="Some account information is unavailable. Retry before modifying saved items or applications.";
+   }).catch(()=>{});
+   return;
+  }
   const publicResults=p==="index"||(isDir(p)&&p!=="saved");
   if(publicResults){const rows=await deadline(rowsTask);if(version!==routeVersion)return;Object.assign(state,{rows,loading:false});render();}
   const [rows]=await Promise.all([deadline(rowsTask),authTask]);
@@ -204,29 +298,38 @@ async function loadRoute({reloadIdentity=false}={}){
  }catch(error){
   if(version!==routeVersion)return;if(dirty.inside($("main"))){$("#warning").textContent=authError(error);return;}const hadRows=!state.loading;state.loading=false;
   if(hadRows&&(p==="index"||isDir(p)&&p!=="saved")){identityReady=false;$("#warning").textContent="Account data is unavailable. You can still browse; reload before signing in or saving.";return;}
+  if(p==="opportunity"&&hasSeededOpportunity(id)){
+   disableStaleOpportunityActions();
+   $("#warning").innerHTML="Live opportunity details could not be refreshed. Showing the published snapshot. "+esc(authError(error))+" <button type=\"button\" data-retry>Try again</button>";
+   return;
+  }
   const message=esc(authError(error));const retry='<div class="empty error-state" role="alert"><h2>Could not load this content</h2><p>'+message+'</p><button data-retry>Try again</button></div>';
   const region=isDir(p)?$("#output"):p==="index"?$("#home-featured"):p==="deadlines"?$("#deadline-results"):null;
   if(region){region.setAttribute("aria-busy","false");region.innerHTML=retry;if(p==="deadlines")$(".deadline-summary span").textContent="Directory unavailable";}else $("#main").innerHTML=pane("Content unavailable",retry);
  }
 }
 function navigate(href,{replace=false,pop=false}={}){
- if((pop&&working)||(!working&&!allowLeave())){if(pop)history.pushState(null,"",lastRoute);return false;}
  const route=parseRoute(href,document.baseURI)||parseRoute("/not-found",document.baseURI);
+ const current={page,id:document.body.dataset.id||params.get("id")||"",params};
+ const routeChanged=!sameRoute(current,route);
+ if((pop&&working)||(!working&&routeChanged&&!allowLeave())){if(pop)history.pushState(null,"",lastRoute);return false;}
+ if(!pop){if(replace)history.replaceState(null,"",route.href);else if(route.href!==location.pathname+location.search+location.hash)history.pushState(null,"",route.href);}
+ lastRoute=location.pathname+location.search+location.hash;
+ if(!routeChanged)return true;
  clearPreviews();
  const previous=page,keepDirectory=publicDir(previous)&&publicDir(route.page)&&$("#filters");
- if(!pop){if(replace)history.replaceState(null,"",route.href);else if(route.href!==location.pathname+location.search+location.hash)history.pushState(null,"",route.href);}
- lastRoute=location.pathname+location.search+location.hash;dirty.clear();
+ dirty.clear();
  page=route.page;params=route.params;document.body.dataset.page=page;document.body.dataset.id=route.id;readFilters();
- document.title=routeTitle(page)+" | AppliKado";if($("#dialog").open)$("#dialog").close();
+ updateRouteTitle();if($("#dialog").open)$("#dialog").close();
  document.querySelectorAll("header details[open]").forEach(d=>d.open=false);
  const cached=publicDir(page)&&catalogCache&&Date.now()-catalogCache.at<60000?catalogCache.rows:null;state.loading=!cached;state.rows=cached||[];updateHeader();
  if(!keepDirectory){pageShell();if(!pop)window.scrollTo(0,0);}else directoryShell();
- const task=loadRoute();
+ const main=$("#main"),task=loadRoute();if(routeChanged&&main?.isConnected)main.focus({preventScroll:true});
  if(location.hash==="#official-resources")task.finally(()=>{if(location.hash==="#official-resources")document.getElementById("official-resources")?.scrollIntoView({block:"start"});}).catch(()=>{});
 }
 function update(f){
  const data=new FormData(f);for(const k of filterKeys)filters[k]=String(data.get(k)||"");
- const q=new URLSearchParams(Object.entries(filters).filter(([,v])=>v&&v!=="soon"));history.replaceState(null,"",location.pathname+(q.size?"?"+q:""));lastRoute=location.pathname+location.search+location.hash;output();
+ const q=new URLSearchParams(Object.entries(filters).filter(([,v])=>v&&v!=="soon"));history.replaceState(null,"",location.pathname+(q.size?"?"+q:""));params=q;lastRoute=location.pathname+location.search+location.hash;output();
 }
 function updateSaveButtons(id){
  const saved=state.saved.includes(id);
@@ -235,13 +338,15 @@ function updateSaveButtons(id){
 }
 async function run(action,button,{local=false}={}){
  if(working)return;if(!local&&navigator.onLine===false){toast("You are offline. Reconnect before saving or sending requests.","warning");return;}working=true;
+ pendingDialogOpener=button instanceof HTMLElement?button:null;
  const editButtons=button?.closest("#edit")?.querySelectorAll("button[type=submit],button:not([type])");editButtons?.forEach(b=>b.disabled=true);
  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
  try{$("#warning").textContent="";$("#dialog [role=alert]")?.remove();await action();}
- catch(error){const message=authError(error);if($("#media-status"))$("#media-status").textContent=message;if($("#dialog").open){let alert=document.createElement("p");alert.setAttribute("role","alert");alert.className="form-error";alert.textContent=message;$("#dialog").prepend(alert);}else if($("#email")){let alert=$("#email .form-error");if(!alert){alert=document.createElement("p");alert.className="form-error";alert.setAttribute("role","alert");$("#email").prepend(alert);}alert.textContent=message;}else{$("#warning").textContent=message;toast(message,"error");}}
- finally{working=false;editButtons?.forEach(b=>b.disabled=false);if(button?.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}}
+ catch(error){const message=authError(error);if($("#dialog").open){let alert=document.createElement("p");alert.setAttribute("role","alert");alert.className="form-error";alert.textContent=message;$("#dialog").prepend(alert);}else if($("#email")){let alert=$("#email .form-error[role=alert]");if(!alert){alert=document.createElement("p");alert.className="form-error";alert.setAttribute("role","alert");$("#email").prepend(alert);}alert.textContent=message;}else toast(message,"error");}
+ finally{working=false;if(button===pendingDialogOpener)pendingDialogOpener=null;editButtons?.forEach(b=>b.disabled=false);if(button?.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
-document.addEventListener("input",e=>{e.target.setCustomValidity?.("");if(e.target.closest("#filters"))update($("#filters"));});
+document.addEventListener("invalid",e=>{const input=e.target;if(input instanceof HTMLInputElement&&input.id==="auth-password"&&passwordTooShort(input))passwordError(input,"Use at least 8 characters for password sign-in.");},true);
+document.addEventListener("input",e=>{e.target.setCustomValidity?.("");if(e.target instanceof HTMLInputElement&&e.target.id==="auth-password"&&e.target.getAttribute("aria-invalid")==="true"){if(!passwordTooShort(e.target))clearPasswordError(e.target);else passwordError(e.target,"Use at least 8 characters for password sign-in.");}if(e.target.closest("#filters"))update($("#filters"));});
 document.addEventListener("change",e=>{
  if(e.target.matches('[data-select-all],input[name="selected"][form="bulk-listings"]')){const all=[...document.querySelectorAll('input[name="selected"][form="bulk-listings"]')],master=$('[data-select-all]');if(e.target===master)all.forEach(c=>c.checked=master.checked);const count=all.filter(c=>c.checked).length;if(master){master.checked=all.length>0&&count===all.length;master.indeterminate=count>0&&count<all.length;}if($('#selection-count'))$('#selection-count').textContent=`(${count} selected)`;}
 
@@ -270,22 +375,22 @@ document.addEventListener("click",e=>{
   if("google" in d){if(!allowLeave())return;const next=safeNext(params.get("next"),location.href);if(next)sessionStorage.setItem("applikado.auth.next",next);await service.google();dirty.clear();return;}
   if("logout" in d){if(!allowLeave())return;try{await disablePush(service);}catch{toast("Could not fully remove device notifications. Check browser notification settings.","warning");}await service.signOut();dirty.clear();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
   if(!await membership(d.save?"Saving opportunities":d.apply?"Applying for opportunities":"This action"))return;
-  if(d.report){const r=state.rows.find(r=>r.id===d.report);if(!r)return;formDialog("Report inaccurate listing",`<form id="report" class="stack" data-id="${esc(r.id)}"><label>Reason<textarea name="message" required maxlength="1800"></textarea></label><button class="button">Send report</button></form>`);return;}
+  if(d.report){const r=state.rows.find(r=>r.id===d.report);if(!r)return;formDialog("Report inaccurate listing",`<form id="report" class="stack" data-id="${esc(r.id)}"><label>Reason<textarea name="message" required maxlength="1800"></textarea></label><button class="button">Send report</button></form>`,{focusSelector:"#report textarea"});return;}
   if(d.save){const enabled=!state.saved.includes(d.save);await service.save(d.save,state.session,enabled);state.saved=enabled?[...new Set([...state.saved,d.save])]:state.saved.filter(id=>id!==d.save);updateSaveButtons(d.save);toast(enabled?"Saved to your account.":"Removed from saved opportunities.");return;}
-  if(d.apply){const r=state.rows.find(r=>r.id===d.apply);if(!r||closed(r.deadline))throw Error("This opportunity has closed.");if(state.applications.includes(r.id))throw Error("You have already applied for this opportunity.");formDialog("Practice application",'<p>'+esc(r.title)+' · This is a practice submission to the AppliKado editorial team, not an application to the organizer. Do not include confidential documents.</p><form class="stack" id="apply" data-id="'+esc(r.id)+'">'+field("Display name","name",state.users.get(state.session).name)+'<label>Why would you like to join?<textarea name="message" required minlength="10" maxlength="1800" rows="5" placeholder="Tell us about your interest in this opportunity."></textarea></label><button class="button">Submit application</button></form>');return;}
+  if(d.apply){const r=state.rows.find(r=>r.id===d.apply);if(!r||closed(r.deadline))throw Error("This opportunity has closed.");if(state.applications.includes(r.id))throw Error("You have already applied for this opportunity.");formDialog("Practice application",'<p id="dialog-description">'+esc(r.title)+' · This is a practice submission to the AppliKado editorial team, not an application to the organizer. Do not include confidential documents.</p><form class="stack" id="apply" data-id="'+esc(r.id)+'">'+field("Display name","name",state.users.get(state.session).name)+'<label>Why would you like to join?<textarea name="message" required minlength="10" maxlength="1800" rows="5" placeholder="Tell us about your interest in this opportunity."></textarea></label><button class="button">Submit application</button></form>',{descriptionIds:["dialog-description"],focusSelector:"#apply textarea"});return;}
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
   if(d.requestReview||d.approve||d.requestChanges){const id=d.requestReview||d.approve||d.requestChanges;const r=state.rows.find(r=>r.id===id&&!r.trashed_at&&r.status==="draft");if(!r)throw Error("Draft unavailable.");if(!d.requestReview&&!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");const review_state=d.requestReview?"requested":d.approve?"approved":"changes_requested";const {revision,created_at,...record}=r;await service.listing({...record,review_state},id,revision);invalidateCatalog();await loadRoute();toast("Editorial review updated.");return;}
   if(d.toggle){const r=state.rows.find(r=>r.id===d.toggle);const {revision,created_at,...record}=r;record.status=r.status==="draft"?"published":"draft";if(record.status==="published")record.publish_at=null;await service.listing(record,r.id,revision);invalidateCatalog();await loadRoute();toast("Publication updated.");}
   if(d.restore){const r=state.rows.find(r=>r.id===d.restore);if(!r)return;const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:null,publish_at:null},r.id,revision);invalidateCatalog();await loadRoute();toast("Restored as draft.");return;}
   if(d.revision){const v=state.history.find(v=>String(v.id)===d.revision),r=state.rows.find(r=>r.id===v?.listing_id);if(!r||!confirm("Restore this revision as a draft?"))return;const {revision,created_at,...record}=v.snapshot;record.image_rights=record.image_rights||{};await service.listing({...record,status:"draft",review_state:r.review_state,trashed_at:null,publish_at:null},r.id,r.revision);invalidateCatalog();await loadRoute();toast("Revision restored as draft.");return;}
-  if(d.delete){const r=state.rows.find(r=>r.id===d.delete);if(!r)return;formDialog("Move opportunity to trash?",`<p>${esc(r.title)} will be hidden from visitors. You can restore it later.</p><form id="trash" data-id="${esc(r.id)}"><button class="danger-button">Move to trash</button></form>`);return;}
-  if(d.permanent){const r=state.rows.find(r=>r.id===d.permanent);if(!r)throw Error("Listing unavailable.");formDialog("Permanently delete opportunity?",'<p><strong>'+esc(r.title)+'</strong> will be removed from the shared database for every visitor. Saved bookmarks will be removed; submitted application records will be retained without a listing link. This cannot be undone.</p><p>To hide it temporarily, cancel and choose Unpublish instead.</p><form id="delete" data-id="'+esc(r.id)+'" data-revision="'+r.revision+'"><button class="danger-button">Permanently delete</button></form>');}
+  if(d.delete){const r=state.rows.find(r=>r.id===d.delete);if(!r)return;formDialog("Move opportunity to trash?",`<p id="dialog-description">${esc(r.title)} will be hidden from visitors. You can restore it later.</p><form id="trash" data-id="${esc(r.id)}"><button class="danger-button">Move to trash</button></form>`,{descriptionIds:["dialog-description"]});return;}
+  if(d.permanent){const r=state.rows.find(r=>r.id===d.permanent);if(!r)throw Error("Listing unavailable.");formDialog("Permanently delete opportunity?",'<p id="dialog-description"><strong>'+esc(r.title)+'</strong> will be removed from the shared database for every visitor. Saved bookmarks will be removed; submitted application records will be retained without a listing link. This cannot be undone.</p><p id="dialog-alternative">To hide it temporarily, cancel and choose Unpublish instead.</p><form id="delete" data-id="'+esc(r.id)+'" data-revision="'+r.revision+'"><button class="danger-button">Permanently delete</button></form>',{descriptionIds:["dialog-description","dialog-alternative"]});}
  },b);
 });
 document.addEventListener("submit",e=>{
  const f=e.target;if(f.method==="dialog"){if(!allowDialogClose(f.closest("dialog")))e.preventDefault();return;}
  if(f.classList.contains("hero-search")){e.preventDefault();navigate("explore.html?"+new URLSearchParams(new FormData(f)));return;}
- e.preventDefault();if(working)return;if(f.id==="match-filters"){navigate("/match?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
+ e.preventDefault();if(working)return;if(f.id==="match-filters"){navigate("/match?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"){const password=f.elements.namedItem("password");if(e.submitter?.value==="link"&&password instanceof HTMLInputElement){password.value="";clearPasswordError(password);}}if(!validateForm(f))return;
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
@@ -294,8 +399,8 @@ document.addEventListener("submit",e=>{
   if(f.id==="reset-password"){if(!recoverySession)throw Error("Request a new password recovery email first.");const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));dirty.clean(f);recoverySession=false;navigate("/dashboard",{replace:true});toast("Password updated.");return;}
   if(f.id==="email"){
    const next=safeNext(params.get("next"),location.href);if(next)try{sessionStorage.setItem("applikado.auth.next",next);}catch{}
-   if(e.submitter?.value==="password"){const password=new FormData(f).get("password");if(!password||password.length<8)throw Error("Enter a password with at least 8 characters.");const result=await service.password(data.email,password,data.name,page==="register");dirty.clean(f);if(result.session){await loadIdentity();navigate(next||(state.users.get(state.session)?.course?"/dashboard":"/onboarding"),{replace:true});return;}f.innerHTML='<p role="status">Check your inbox to verify your email.</p>';return;}
-   await service.email(data.email,data.name,page==="register");dirty.clean(f);f.innerHTML='<div class="form-success" role="status"><strong>Check your inbox.</strong><p>We sent a secure sign-in link to '+esc(data.email)+'. Open it to continue. Check spam if needed.</p><a href="'+esc(location.pathname+location.search)+'">Use a different email</a></div>';return;
+   if(e.submitter?.value==="password"){const password=new FormData(f).get("password");if(typeof password!=="string"||password.length<8){const control=f.elements.namedItem("password");passwordError(control,"Enter a password with at least 8 characters to sign in with a password.");focusElement(control);return;}const authResult=await service.password(data.email,password,data.name,page==="register");dirty.clean(f);if(authResult.session){await loadIdentity();navigate(next||(state.users.get(state.session)?.course?"/dashboard":"/onboarding"),{replace:true});return;}const result=successRegion("Check your inbox.","Check your inbox to verify your email.");f.replaceChildren(result);focusElement(result);return;}
+   await service.email(data.email,data.name,page==="register");dirty.clean(f);const result=successRegion("Check your inbox.","We sent a secure sign-in link to "+data.email+". Open it to continue. Check spam if needed.","Use a different email");f.replaceChildren(result);focusElement(result);return;
   }
   if(!await membership("Submitting this form"))return;
   if(f.id==='avatar-settings'){const files=Array.from(f.elements.avatar.files);if(files.length!==1)throw Error('Choose a photo.');const [blob]=await prepareImages(files);const path=await service.avatar(blob,state.session);state.users.get(state.session).avatar_path=path;dirty.clean(f);render();toast('Profile photo saved.');return;}
@@ -309,8 +414,9 @@ document.addEventListener("submit",e=>{
    const r=f.id==="apply"?state.rows.find(r=>r.id===f.dataset.id):null;
    if(f.id==="apply"&&(!r||closed(r.deadline)||state.applications.includes(r.id)))throw Error("This opportunity is unavailable or already applied for.");
    const submitted=await service.submit({id:submissionKeys.get(f),kind:r?"Practice application":"Contact message",title:r?.title||(params.get("copyright")==="1"?"Copyright concern: "+data.title.replace(/^Copyright concern:\s*/i, "").slice(0,140):data.title),listing_id:r?.id||null,name:data.name,message:data.message});
-   if(r){state.applicationRecords=[submitted,...(state.applicationRecords||[])];state.applications.push(r.id);document.querySelectorAll("[data-apply]").forEach(b=>{if(b.dataset.apply===r.id){b.disabled=true;b.textContent="Application submitted";}});}
-   dirty.clean(f);submissionKeys.clear(f);if($("#dialog").open)$("#dialog").close();f.reset();toast("Received by the editorial team.");return;
+   let applicationResult=null;
+   if(r){state.applicationRecords=[submitted,...(state.applicationRecords||[])];state.applications.push(r.id);let applyButton=null;document.querySelectorAll("[data-apply]").forEach(b=>{if(b.dataset.apply===r.id){applyButton=applyButton||b;b.disabled=true;b.textContent="Application submitted";}});applicationResult=successRegion("Practice application received.","Your practice submission was received by the AppliKado editorial team. It was not sent to the opportunity organizer.");const anchor=applyButton?.closest(".actions")||applyButton?.parentElement;if(anchor)anchor.insertAdjacentElement("afterend",applicationResult);else $("#main")?.prepend(applicationResult);}
+   dirty.clean(f);submissionKeys.clear(f);if($("#dialog").open){if(r)dialogOpener=null;$("#dialog").close();}f.reset();if(applicationResult)focusElement(applicationResult);else toast("Received by the editorial team.");return;
   }
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
   if(f.id==="edit"){
@@ -345,14 +451,14 @@ document.addEventListener("submit",e=>{
 });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 window.addEventListener("popstate",()=>navigate(location.href,{pop:true}));
-document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("header details[open]").forEach(d=>d.open=false);});
+document.addEventListener("keydown",e=>{const target=e.target;if(target instanceof HTMLElement&&target.matches(".ed-trend-scroll")){const step=Math.max(40,Math.round(target.clientWidth*.75));if(e.key==="ArrowLeft"){target.scrollLeft-=step;e.preventDefault();}else if(e.key==="ArrowRight"){target.scrollLeft+=step;e.preventDefault();}else if(e.key==="Home"){target.scrollLeft=0;e.preventDefault();}else if(e.key==="End"){target.scrollLeft=target.scrollWidth;e.preventDefault();}}wrapModalTab(e);dismissHeaderDisclosures(e);});
 window.addEventListener("pageshow",e=>{if(e.persisted&&!dirty.has()&&!working)loadRoute({reloadIdentity:true});});
 $("#dialog").addEventListener("cancel",e=>{if(!allowDialogClose($("#dialog")))e.preventDefault();});
 service.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoverySession=true;setTimeout(()=>navigate("/reset-password",{replace:true}),0);return;}if(["SIGNED_OUT","SIGNED_IN","USER_UPDATED"].includes(event)&&(session?.user.id||"")!==state.session){setTimeout(()=>{if((session?.user.id||"")!==state.session){dirty.clear();if($("#dialog").open)$("#dialog").close();Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountName:"",accountEmail:"",authState:"pending"});updateHeader();pageShell();loadRoute({reloadIdentity:true});}},0);}});
 try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="dark"?"dark":"light";}catch{}syncTheme();
 const authFailure=new URLSearchParams(location.hash.slice(1));if(authFailure.has("error_code")){history.replaceState(null,"","/login");page="login";params=new URLSearchParams();document.body.dataset.page=page;document.body.dataset.id="";}
 // Resolve the URL and paint the proper shell, even on a direct deep link.
-rewriteLinks(document);document.title=routeTitle(page)+" | AppliKado";if(page!=="index")pageShell();delete document.documentElement.dataset.deepLink;
+rewriteLinks(document);updateRouteTitle();if(page!=="index")pageShell();delete document.documentElement.dataset.deepLink;
 service.site().then(values=>{Object.assign(state,values);if(page==="index"&&$("#hero-intro"))syncHomepage($("#main"),state);}).catch(()=>{});
 installGlobalSearch({getRows:publicCatalog,getContext:()=>({member:active(),online:true}),navigate:href=>{if(working){toast("A request is in progress.","info");return;}navigate(href);}});
 await loadRoute();

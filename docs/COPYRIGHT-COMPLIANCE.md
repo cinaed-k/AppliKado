@@ -1,12 +1,14 @@
 # Phase 19.1 — Media rights and reliable location photographs
 
+> **Historical migration record and current media reference:** The migration instruction below records the original Phase 19.1 rollout; do not rerun it blindly. The current local photo delivery is described in [MEDIA.md](MEDIA.md), and current database deployment procedure is in [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Installation
 1. Back up the existing database. Run only `supabase/migrations/202612080009_media_rights.sql` after Phase 19.0's migration. The new column and trigger preserve existing records and attachments. Existing files without credits remain visible and are flagged for manual review. The trigger validates new associated paths and attribution metadata, not the truth of an editor's rights assertion. It does not prevent directly uploaded orphan objects in Storage; retain existing editor access controls and manually audit the library.
-2. Upload all changed files to their corresponding GitHub paths in one commit. No branding files are replaced. The online build attempts to fetch the three fixed Wikimedia originals into dist/media in parallel, with a 12-second timeout. If fetching fails, the image element tries the official remote original, then the existing local stock fallback. Attribution identifies the fallback possibility. The default campus hero now means QCU campus; other hero selections are unchanged.
-3. Open `/credits`, `/about`, the two Benilde listings and the San Juan training listing. Verify the location photo actually appears. If the build cannot reach Wikimedia, use the manual steps below. The Phase 19.0 catalog migration must have been run for the real listings to appear.
+2. Both builds copy the tracked location JPEGs from `src/media/` into `dist/media/`. The online build and runtime rendering do not fetch these photos from Wikimedia. If a local location image fails, the renderer uses the bundled illustrative `campus.webp` fallback.
+3. Open `/credits`, `/about`, the Benilde listings and the San Juan training listing. Verify local images and attribution. The Phase 19.0 catalog migration must have been run for the real listings to appear.
 
-## Permanent local photos (recommended)
-The working environment could not retrieve the original image binaries, so the patch includes a downloader and not the photographs themselves. A successful deployment download places originals in the deployed build but not in GitHub. For stable, offline-capable source copies, use the original-file link on each Wikimedia Commons page, save as JPEG (do not merely rename a PNG), and upload to `src/media/` with these exact names:
+## Bundled local photos
+The original JPEGs are included in `src/media/`, enabling offline use and deterministic builds. Their exact source, location, creator, license, and required attribution are recorded in [MEDIA.md](MEDIA.md). Keep these filenames and credits together:
 
 | Destination | Original file page | Author |
 | --- | --- | --- |
@@ -14,9 +16,7 @@ The working environment could not retrieve the original image binaries, so the p
 | location-benilde.jpg | https://commons.wikimedia.org/wiki/File:De_La_Salle_-_College_of_Saint_Benilde,_Malate,_Manila,_Nov_2026.jpg | Ralff Nestor Nacor |
 | location-sanjuan.jpg | https://commons.wikimedia.org/wiki/File:San_Juan_City_Hall,_Metro_Manila,_Oct_2026.jpg | Ralff Nestor Nacor |
 
-All three are CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Keep the credits page, license link, source, author and indication of resizing/cropping. Do not imply sponsorship. If making modified image derivatives, distribute them under the same or compatible license. Check other depicted rights separately.
-
-Alternative for local developers: `node scripts/location-photos.mjs` downloads to src/media. Commit the resulting JPEGs. `AK_SKIP_LOCATION_DOWNLOAD=1` disables optional build-time network access. The downloader tests use synthetic JPEG-signature fixtures, not live images.
+All three are CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Keep the credits page, license link, source, author and indication that the originals are unchanged. Do not imply sponsorship. If making modified image derivatives, distribute them under the same or compatible license. Check other depicted rights separately. `node scripts/location-photos.mjs` is an optional explicit refresh utility; builds do not invoke it. Its unit tests use synthetic JPEG-signature fixtures, not live images.
 
 ## Editorial procedure
 - Summarize announcements in original wording, provide source links and check dates and eligibility. Do not reproduce organizer artwork or photos just because they are online.

@@ -1,5 +1,7 @@
 # AppliKado 15.1 — Visual polish and UI fixes
 
+> **Historical patch notes:** This file describes an earlier UI patch and is not a current deployment instruction. Current project operation is documented in [README](README.md) and [Deployment](docs/DEPLOYMENT.md).
+
 Apply to AppliKado 15.0 (with earlier updates already installed). Extract the files into the existing project folder, preserving the directory paths. No new database migration, new dependency, or environment variable is required. Existing Supabase data is untouched. Do not rerun migrations. Keep `.env` and `.git`.
 
 ## Changes

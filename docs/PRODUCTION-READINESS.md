@@ -1,5 +1,7 @@
 # Phase 18 — production readiness
 
+> **Historical readiness checkpoint:** The baseline and migration 007 instruction below record the Phase 18 rollout. Do not treat that migration step as current or rerun it blindly. The checklists remain useful for live acceptance, but their results are point-in-time; see [current deployment guidance](DEPLOYMENT.md) and [test acceptance boundaries](TEST-ACCEPTANCE.md).
+
 Baseline: uploaded source ZIP plus Phase 16, 17 and 17.1 patches. Install migration 007 after 006 before uploading the code. No seed reset; existing profile RPCs remain available for old clients. The new self-profile RPC writes all six profile details in a single transaction and accepts no role or account ID. RLS, approval controls, storage policies and duplicate application index from previous migrations remain in place.
 
 ## Reliability and boundaries
