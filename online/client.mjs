@@ -4,7 +4,7 @@ import {settingsRows,homepagePreview,syncHomepage} from "../src/cms-tools.mjs";
 import {installGlobalSearch,showFeedback} from "../src/polish.mjs";
 import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml} from "../src/toolkit.mjs";
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
-import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
+import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage,accountManagement,accountDeletionForm} from "../src/account.mjs";
 import {connect} from "./backend.mjs";
 import {mediaRightsForSave,esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl,resourceLinks} from "../src/catalog.mjs";
 import {home,homeFeatured,homeAccountAction,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
@@ -56,7 +56,7 @@ const accountPages=["dashboard","profile","applications","onboarding","match","n
 function authPage(){
  const user=state.users.get(state.session);
  if(state.session&&!user)return pane("Your account",'<p>Your account profile is unavailable. Please retry or contact the editorial team.</p><button data-retry>Retry</button><button data-logout>Sign out</button>');
- if(user)return pane("Your account",'<p>Signed in as <strong>'+esc(user.name)+'</strong> · '+esc(user.role)+'</p><div class="actions">'+(user.active?btn("saved.html","Saved opportunities"):"<p>This account is inactive.</p>")+(user.active&&user.role==="editor"?btn("cms.html","Editorial desk"):"")+'<button data-logout>Sign out</button></div>');
+ if(user)return pane("Your account",'<p>Signed in as <strong>'+esc(user.name)+'</strong> · '+esc(user.role)+'</p><div class="actions">'+(user.active?btn("saved.html","Saved opportunities"):"<p>This account is inactive.</p>")+(user.active&&user.role==="editor"?btn("cms.html","Editorial desk"):"")+'<button data-logout>Sign out</button></div>'+(!user.active?accountManagement(user):''));
  const reg=page==="register",next=safeNext(params.get("next"),location.href),suffix=next?"?next="+encodeURIComponent(next):"";
  return '<section class="wrap page auth-layout"><div class="auth-aside"><p class="eyebrow">Your next step</p><h1>Make opportunity<br>yours.</h1><p>Save programs you love, practise applying and keep your shortlist across devices.</p><img src="media/studio.webp" alt="Students collaborating at a library table"></div><div class="auth-card"><p class="eyebrow">Student account</p><h2>'+(reg?"Create your account":"Welcome back")+'</h2><p>Sign in with a password, or request a secure email link.</p><form class="stack" id="email">'+(reg?'<label>Display name<input name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your name"></label>':"")+'<label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label><label>Password<input type="password" name="password" minlength="8" maxlength="128" autocomplete="'+(reg?"new-password":"current-password")+'"></label><button class="button" name="method" value="password">'+(reg?'Create account':'Sign in')+'</button><button type="submit" name="method" value="link" formnovalidate>Email my sign-in link</button></form><p><a href="/forgot-password">Forgot password?</a></p>'+(document.body.dataset.google==="true"?'<button data-google>Continue with Google</button>':"")+'<p class="form-note">'+(reg?'Already registered? <a href="login.html'+esc(suffix)+'">Sign in</a>':'New to AppliKado? <a href="register.html'+esc(suffix)+'">Create an account</a>')+'</p></div></section>';
 }
@@ -266,6 +266,8 @@ document.addEventListener("click",e=>{
 
  if("clear" in d){const f=$("#filters");for(const el of f.querySelectorAll("input,select"))if(!el.disabled)el.value=el.name==="sort"?"soon":"";update(f);return;}
  if("retry" in d){if(working||!allowLeave())return;dirty.clear();if($("#dialog").open)$("#dialog").close();invalidateCatalog();loadRoute({reloadIdentity:true});return;}
+ if("exportAccount" in d){run(async()=>{if(!state.session)throw Error("Sign in first.");const data=await service.exportAccount();downloadText(JSON.stringify(data,null,2),"applikado-my-data.json","application/json");toast("Your data export is ready.");},b);return;}
+ if("deleteAccount" in d){if(working||!allowLeave())return;if(!state.session)return;formDialog("Delete your account?",accountDeletionForm());return;}
  run(async()=>{
   if("google" in d){if(!allowLeave())return;const next=safeNext(params.get("next"),location.href);if(next)sessionStorage.setItem("applikado.auth.next",next);await service.google();dirty.clear();return;}
   if("logout" in d){if(!allowLeave())return;try{await disablePush(service);}catch{toast("Could not fully remove device notifications. Check browser notification settings.","warning");}await service.signOut();dirty.clear();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
@@ -289,6 +291,16 @@ document.addEventListener("submit",e=>{
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
+  if(f.id==="delete-account"){
+   const id=state.session,raw=new FormData(f);if(!id||raw.get("confirmation")!=="DELETE")throw Error("Type DELETE to confirm.");
+   const password=raw.get("password");f.elements.password.value="";
+   let ownSubscription=null;try{const reg=await navigator.serviceWorker?.getRegistration("/");const sub=await reg?.pushManager.getSubscription();if(sub&&await service.pushStatus(sub.endpoint))ownSubscription=sub;}catch{}
+   await service.deleteAccount(password,"DELETE");dirty.clear();
+   // Only remove data belonging to this account on this device; leave shared preferences alone.
+   try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k==="applikado.recent."+id||k?.startsWith("applikado.checklist."+id+"."))localStorage.removeItem(k);}sessionStorage.removeItem("applikado.auth.next");}catch{}
+   try{await ownSubscription?.unsubscribe();}catch{}
+   try{await service.signOut();}catch{}++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:"",avatarUrl:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();if($("#dialog").open)$("#dialog").close();navigate("/",{replace:true});toast("Your account has been deleted.");return;
+  }
   if(f.id==="checklist"){if(!await membership("Saving a checklist"))return;try{localStorage.setItem(checklistKey(state.session,f.dataset.id),JSON.stringify(new FormData(f).getAll("done")));dirty.clean(f);toast("Checklist saved on this device.");}catch{toast("Device storage unavailable.","warning");}return;}
   if(f.id==="recovery"){await service.recovery(data.email);dirty.clean(f);toast("If this account exists, check your email for a recovery link.","info");return;}
   if(f.id==="reset-password"){if(!recoverySession)throw Error("Request a new password recovery email first.");const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));dirty.clean(f);recoverySession=false;navigate("/dashboard",{replace:true});toast("Password updated.");return;}

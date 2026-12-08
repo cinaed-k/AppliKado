@@ -1512,3 +1512,6 @@ html[data-theme="dark"] .connection-notice{background:#382b16;color:#ffe3a0;bord
   .listing:hover .listthumb img,.deadline-item:hover .deadline-photo img,.source-resource:hover .source-resource-photo img{transform:scale(1.045)}
   .deadline-link:hover .arrow:not(.arrow--external),.account-list-row:hover .arrow:not(.arrow--external){transform:translateX(3px)}
 }
+
+/* Account privacy controls */
+.account-management{display:grid;gap:1.25rem}.account-management h2{margin:0}.account-management h3{font-size:1.12rem;margin-bottom:.45rem}.account-management p{color:var(--muted);margin-bottom:.85rem;max-width:70ch}.account-danger{border-top:1px solid var(--rule);padding-top:1.25rem}.account-danger h3{color:#a62535}.account-management button,#delete-account button{min-height:44px;white-space:normal;max-width:100%}.account-management .danger-button,#delete-account .danger-button{background:#fff5f5;color:#a62535;border:1px solid #dba4aa}.account-management .danger-button:hover,#delete-account .danger-button:hover{background:#a62535;color:#fff}:root[data-theme="dark"] .account-danger h3{color:#ffacb4}:root[data-theme="dark"] :is(.account-management,#delete-account) .danger-button{background:#38232b;color:#ffbdc5;border-color:#975460}:root[data-theme="dark"] :is(.account-management,#delete-account) .danger-button:hover{background:#63313e;color:#fff}

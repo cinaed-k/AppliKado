@@ -1,29 +1,45 @@
-# AppliKado 20.0
+# AppliKado
 
-An independent student-centered opportunity directory and content management system by Quezon City University, BS Computer Science, SBCS1A. Discover scholarships, internships, competitions, webinars and courses; save opportunities, explore preference-based AppliMatch recommendations, track deadlines and prepare applications. Source-linked opportunities lead to official organizers. Practice submissions are classroom exercises, not real applications. Unsourced entries may be fictional.
+A student opportunity directory and content management system developed by Computer Science students at Quezon City University (SBCS1A).
 
-## Editions
-- **Online**: Vercel-hosted SPA with Supabase Auth, database and Storage. Authorized editors manage listings, drafts, revisions, rights information, homepage and editorial analytics. Optional Web Push uses a scheduled Supabase Edge Function.
-- **Offline demo**: browser-local data and demonstration accounts; no live account verification, shared database or external notifications. The directory contains a curated snapshot and may have outdated deadlines.
+[Live website](https://applikado.vercel.app/)
 
-## Existing deployment (19.1 → 20.0)
-See [Final release and handover](docs/FINAL-RELEASE.md). Back up the existing database, apply `supabase/migrations/202612080010_final_release.sql`, then upload the updated files to their corresponding GitHub paths. Do not reseed or reset the existing database. Web Push requires a separate optional setup, described in the handover. For a new installation, apply the numbered migrations in order and use the deployment guide in `docs/` as historical setup context; the final-release guide supersedes older feature descriptions.
+## Features
 
-## Local development (Node.js 22+)
+- Browse scholarships, internships, competitions, webinars and courses.
+- Save opportunities, track deadlines and receive personalized recommendations.
+- Prepare applications with a checklist and résumé worksheet.
+- Manage listings, editorial approvals, media and homepage content through the CMS.
+- Optional browser push notifications and self-service student account management.
+
+Source-linked listings direct students to official organizers. Practice applications remain academic exercises; AppliKado is independent of the listed organizations.
+
+## Stack
+
+HTML, CSS, JavaScript, Supabase (PostgreSQL, Auth, Storage, Edge Functions), Vercel.
+
+## Run locally
+
+Requires Node.js 22 or newer.
+
 ```sh
 npm ci
 npm test
 npm run build
 npm start
 ```
-For the online edition, configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` privately using `.env.example` as a reference, then run `npm run build:online`. Only the publishable key belongs in the browser. Never commit private credentials. The optional location-photo downloader has local fallbacks; see the Phase 19.1 media guide and Credits page.
 
-## Project structure
-- `src/`: native browser modules, responsive styles, licensed media and illustrations.
-- `online/`: Supabase integration, SPA startup and online build.
-- `supabase/migrations/`: additive database schema and safeguards.
-- `supabase/functions/send-reminders/`: optional private scheduled push worker.
-- `scripts/`, `test/`, `.github/workflows/`: build and regression checks.
-- `docs/FINAL-RELEASE.md`: installation, privacy, notification configuration, live acceptance checklist and classroom demonstration sequence.
+The offline build uses browser-local demo data. To connect to Supabase, copy `.env.example` to `.env`, supply your project URL and publishable key, and run `npm run build:online` before `npm start`. Never commit `.env` or a service-role key.
 
-Live testing remains the project team's responsibility. Verify official source links, image licenses, database permissions, real registration/email behavior, supported devices and deployment before presenting. The final release is a code milestone, not certification of a production service.
+## Deployment
+
+Vercel builds `dist/` using `npm run build:online`. Apply the numbered SQL migrations in order on a new database, or apply only missing migrations to an existing database. Do not reseed a live project.
+
+See [deployment and notification setup](docs/FINAL-RELEASE.md), [account management](docs/ACCOUNT-PRIVACY.md) and [media credits](docs/MEDIA.md).
+
+## Repository layout
+
+- `src/` — UI, browser modules and assets
+- `online/` — live application and Supabase integration
+- `supabase/` — migrations and server-side functions
+- `scripts/`, `test/` — build scripts and tests
