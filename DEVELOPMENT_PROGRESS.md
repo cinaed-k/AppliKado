@@ -53,3 +53,11 @@ Saved navigation appears on session restoration, independent of profile/bookmark
 - Profile completion is calculated from six existing fields; no new required fields or avatar requirement.
 - Feedback toast variants, mobile search access, and responsive layouts retained.
 - Automated test coverage added in `test/polish.test.mjs`.
+
+### CMS completion (17.0)
+- Configurable homepage text, bundled hero photo, section headings, visibility and final call to action. Existing branding, routes and default content retained.
+- Homepage preview and validated settings stored in existing `ak_site_values` rows (new allowed keys via migration 006).
+- Editor-only JSON snapshot of opportunity and site-value records, and existing CSV export. Excludes account/submission tables and image binaries.
+- Read-only Storage inventory compares all current and historical listing image references; unreferenced files older than seven days are flagged for administrator review, not automatically deleted.
+- Editorial listing/draft search and selection scope clarification.
+- Validation: 83 automated tests, offline build, 84 Chromium viewport/theme fixture checks; online build and live SQL/Supabase deployment unverified. See `docs/CMS-COMPLETION.md`.

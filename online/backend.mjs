@@ -54,6 +54,8 @@ export function connect(url,key) {
   if(!changed.length)throw Error("Another editor changed this listing. Reload before saving.");
  }
  return {identity,catalog,site,editorial,listing,auth:db.auth,
+  async contentBackup(){return checked(await db.rpc("ak_content_backup"));},
+  async mediaAudit(){return pages(()=>db.rpc("ak_media_inventory").order("path"));},
   avatarUrl(path){return /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/.test(path||'')?db.storage.from('ak-avatars').getPublicUrl(path).data.publicUrl:'';},
   async avatar(blob,id){if(blob.type!=='image/webp'||blob.size>MAX_MEDIA_BYTES)throw Error('Invalid image.');const path=id+'/'+crypto.randomUUID()+'.webp';checked(await db.storage.from('ak-avatars').upload(path,blob,{contentType:'image/webp',upsert:false}));checked(await db.rpc('ak_set_avatar',{p_path:path}));return path;},
   async view(id){checked(await db.rpc("ak_record_view",{p_id:id}));},

@@ -1,3 +1,4 @@
+import {settingsRows,homepagePreview} from "./cms-tools.mjs";
 import {installGlobalSearch,showFeedback} from "./polish.mjs";
 import {calendar,organizationPage,policyPage} from "./enhancements.mjs";
 import {previewMedia,installImageFallback} from "./uploads.mjs";
@@ -342,8 +343,7 @@ document.addEventListener("submit", (e) => {
           active: data.active === "yes",
         });
     } else if (f.id === "settings") {
-      write("setting", "edition", data.edition);
-      write("setting", "intro", data.intro);
+      for(const row of settingsRows(data))write(row.kind,row.id,row.value);
     } else return;
     render();
     toast("Changes saved in this browser.");
@@ -386,3 +386,5 @@ try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="d
 document.addEventListener("click",e=>{const b=e.target.closest("[data-theme],.image-zoom");if(!b)return;if(b.hasAttribute("data-theme")){const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("ak.theme",theme);}catch{}syncTheme();}else{const img=b.querySelector("img");openDialog("Image preview",`<img class="lightbox-image" src="${esc(img.src)}" alt="${esc(img.alt)}">`);}});
 
 installGlobalSearch({getRows:()=>read().rows,getContext:()=>({member:Boolean(read().session),online:false}),navigate});
+
+document.addEventListener("click",e=>{if(e.target.closest("[data-home-preview]")){const f=$("#settings");if(f&&validateForm(f))$("#homepage-preview").innerHTML=homepagePreview(Object.fromEntries(new FormData(f)));}});

@@ -1,3 +1,4 @@
+import {settingsRows,homepagePreview,syncHomepage} from "../src/cms-tools.mjs";
 import {installGlobalSearch,showFeedback} from "../src/polish.mjs";
 import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml} from "../src/toolkit.mjs";
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
@@ -86,7 +87,7 @@ function renderContent(){
  updateHeader();const member=state.users.get(state.session);let content;
  if(page==="index"){
   if(!$("#home-featured"))$("#main").innerHTML=home(state);updateHomeAccount();
-  $("#hero-intro").textContent=state.settings.intro;$("#home-featured").innerHTML=state.loading?loadingResults():homeFeatured(state);return;
+  syncHomepage($("#main"),state);$("#home-featured").innerHTML=state.loading?loadingResults():homeFeatured(state);return;
  }
  if(isDir(page)){directoryShell();return;}
  if(page==="opportunity"){
@@ -178,7 +179,7 @@ async function loadRoute({reloadIdentity=false}={}){
   if(version!==routeVersion)return;
   Object.assign(state,{rows,loading:false});
   if(p==="cms"&&active()&&state.users.get(state.session)?.role==="editor"){
-   const data=await service.editorial();if(version!==routeVersion)return;Object.assign(state,data);
+   const [data,site]=await Promise.all([service.editorial(),service.site()]);if(version!==routeVersion)return;Object.assign(state,data,site,{mediaAudit:null});
   }
   if((p==="login"||p==="register")&&active()){
    let next=safeNext(params.get("next"),location.href);try{next=next||safeNext(sessionStorage.getItem("applikado.auth.next"),location.href);sessionStorage.removeItem("applikado.auth.next");}catch{}
@@ -239,6 +240,8 @@ document.addEventListener("click",e=>{
  const d=b.dataset;
  if("theme" in d){const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";try{localStorage.setItem("ak.theme",dark?"dark":"light");}catch{}syncTheme();return;}
  if(d.calendarExport){const r=state.rows.find(r=>r.id===d.calendarExport);if(r)downloadText(calendarFile(r),"applikado-deadline.ics","text/calendar");return;}
+ if("homePreview" in d){const f=$("#settings");if(f&&validateForm(f))$("#homepage-preview").innerHTML=homepagePreview(Object.fromEntries(new FormData(f)));return;}
+ if("contentBackup" in d||"mediaAudit" in d){run(async()=>{if(!active()||state.users.get(state.session)?.role!=="editor"||page!=="cms")throw Error("Editor access required.");const version=routeVersion,session=state.session;if("contentBackup" in d){const backup=await service.contentBackup();if(state.session!==session||routeVersion!==version)return;downloadText(JSON.stringify(backup,null,2),"applikado-content-"+new Date().toISOString().slice(0,10)+".json","application/json");toast("Content snapshot downloaded.");}else{const rows=await service.mediaAudit();if(state.session!==session||routeVersion!==version)return;state.mediaAudit=rows;render();toast("Media inventory refreshed.");}},b);return;}
  if("exportListings" in d){if(active()&&state.users.get(state.session)?.role==="editor")downloadText(listingCsv(state.rows),"applikado-listings.csv","text/csv");return;}
  if("printResume" in d){const f=$("#resume-worksheet");if(f)downloadText(resumeHtml(Object.fromEntries(new FormData(f))),"AppliKado-Resume.html","text/html");return;}
  if(d.share){const url=new URL('/opportunity?id='+encodeURIComponent(d.share),location.origin).href;run(async()=>{if(navigator.share){await navigator.share({url});}else{await navigator.clipboard.writeText(url);toast("Link copied.");}},b);return;}
@@ -265,7 +268,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("submit",e=>{
  const f=e.target;if(f.method==="dialog")return;
  if(f.classList.contains("hero-search")){e.preventDefault();navigate("explore.html?"+new URLSearchParams(new FormData(f)));return;}
- e.preventDefault();if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
+ e.preventDefault();if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
@@ -317,7 +320,7 @@ document.addEventListener("submit",e=>{
   else if(f.dataset.review)await service.review(f.dataset.review,data.status);
   else if(f.dataset.user){if(!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");await service.user(f.dataset.user,data.role,data.active==="yes");}
   else if(f.dataset.media){await service.values([{kind:"media",id:f.dataset.media,value:data.description}]);Object.assign(state,await service.site());}
-  else if(f.id==="settings"){await service.values(["edition","intro"].map(id=>({kind:"setting",id,value:data[id]})));Object.assign(state,await service.site());}
+  else if(f.id==="settings"){await service.values(settingsRows(data));Object.assign(state,await service.site());}
   else return;await loadRoute();toast("Changes saved.");
  },e.submitter);
 });
@@ -330,7 +333,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="d
 const authFailure=new URLSearchParams(location.hash.slice(1));if(authFailure.has("error_code")){history.replaceState(null,"","/login");page="login";params=new URLSearchParams();document.body.dataset.page=page;document.body.dataset.id="";}
 // Resolve the URL and paint the proper shell, even on a direct deep link.
 rewriteLinks(document);document.title=routeTitle(page)+" | AppliKado";if(page!=="index")pageShell();delete document.documentElement.dataset.deepLink;
-service.site().then(values=>{Object.assign(state,values);if(page==="index"&&$("#hero-intro"))$("#hero-intro").textContent=state.settings.intro;}).catch(()=>{});
+service.site().then(values=>{Object.assign(state,values);if(page==="index"&&$("#hero-intro"))syncHomepage($("#main"),state);}).catch(()=>{});
 installGlobalSearch({getRows:publicCatalog,getContext:()=>({member:active(),online:true}),navigate});
 await loadRoute();
 

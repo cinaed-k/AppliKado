@@ -117,6 +117,10 @@ export const brand =
   '<a class="brand" href="index.html" aria-label="AppliKado home"><img class="brand-logo brand-logo--primary" src="media/brand-primary.webp" width="1126" height="233" alt="" decoding="async"><img class="brand-logo brand-logo--dark" src="media/brand-dark.webp" width="703" height="204" alt="" decoding="async"><img class="brand-logo brand-logo--mono" src="media/brand-monochrome.webp" width="579" height="126" alt="" decoding="async"></a>';
 export const defaults = {
   edition: "Philippines edition",
+  hero_eyebrow: "Built for Filipino students", hero_title_first: "Find your", hero_prefix: "next", hero_title_second: "opportunity.", hero_image: "campus",
+  category_heading: "What are you looking for?", featured_heading: "Explore featured opportunities.", steps_heading: "From discovery to application.",
+  cta_heading: "Take the first step.", cta_description: "Explore possibilities beyond the classroom.", cta_label: "Find opportunities",
+  show_categories: "yes", show_featured: "yes", show_steps: "yes", show_cta: "yes",
   intro:
     "Discover scholarships, internships and hands-on experiences across the Philippines. Find your next opportunity and take the first step.",
 };
