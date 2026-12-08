@@ -1,3 +1,4 @@
+import {installGlobalSearch,showFeedback} from "./polish.mjs";
 import {calendar,organizationPage,policyPage} from "./enhancements.mjs";
 import {previewMedia,installImageFallback} from "./uploads.mjs";
 import { categories, esc, validate, closed, btn } from "./catalog.mjs";
@@ -38,7 +39,7 @@ function read() {
 }
 function toast(message) {
   const el = $("#toast");
-  el.textContent = message;
+  showFeedback(el,message);
   clearTimeout(timer);
   timer = setTimeout(() => (el.textContent = ""), 3300);
 }
@@ -383,3 +384,5 @@ try {
 
 try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="dark"?"dark":"light";}catch{}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-theme],.image-zoom");if(!b)return;if(b.hasAttribute("data-theme")){const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("ak.theme",theme);}catch{}syncTheme();}else{const img=b.querySelector("img");openDialog("Image preview",`<img class="lightbox-image" src="${esc(img.src)}" alt="${esc(img.alt)}">`);}});
+
+installGlobalSearch({getRows:()=>read().rows,getContext:()=>({member:Boolean(read().session),online:false}),navigate});

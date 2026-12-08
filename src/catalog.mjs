@@ -124,13 +124,19 @@ export const people = [
   { id: "student", name: "Sam Rivera", role: "student", active: true },
   { id: "editor", name: "Alex Domingo", role: "editor", active: true },
 ];
+// Decorative, locally bundled artwork. Never interpolate an arbitrary asset path.
+export function emptyArt(kind="search") {
+  const key=["saved","applications","notifications","search","calendar","profile"].includes(kind)?kind:"search";
+  return `<img class="empty-art" src="/media/empty-${key}.webp" alt="" width="480" height="360" loading="lazy" decoding="async">`;
+}
 export function emptyState(
   title,
   body,
   link = "explore.html",
   action = "Explore opportunities",
+  kind = "search",
 ) {
-  return `<div class="empty"><h2>${esc(title)}</h2><p>${esc(body)}</p>${btn(link, action)}</div>`;
+  return `<div class="empty illustrated-empty">${emptyArt(kind)}<div><h2>${esc(title)}</h2><p>${esc(body)}</p>${btn(link, action)}</div></div>`;
 }
 export const sectionTitle = (kicker, title) =>
   `<div class="page-title"><p class="eyebrow">${esc(kicker)}</p><h1>${esc(title)}</h1></div>`;

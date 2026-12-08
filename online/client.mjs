@@ -1,3 +1,4 @@
+import {installGlobalSearch,showFeedback} from "../src/polish.mjs";
 import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml} from "../src/toolkit.mjs";
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
 import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
@@ -27,7 +28,7 @@ readFilters();
 const isDir=p=>p==="explore"||p==="saved"||categories.some(c=>c[0]===p);
 const active=()=>state.users.get(state.session)?.active===true;
 const currentUrl=()=>location.pathname+location.search;
-function toast(message){$("#toast").textContent=message;clearTimeout(timer);timer=setTimeout(()=>$("#toast").textContent="",4000);}
+function toast(message,kind="success"){showFeedback($("#toast"),message,kind);clearTimeout(timer);timer=setTimeout(()=>$("#toast").textContent="",kind==="error"?6500:4000);}
 function pane(title,body){return '<section class="wrap page prose">'+sectionTitle("AppliKado",title)+body+'</section>';}
 function authLink(kind){return kind+".html?next="+encodeURIComponent(currentUrl());}
 function accountGate(title,description){if(state.session)return pane(title,'<p>Your account is inactive or its profile is unavailable. Please retry or contact the editorial team.</p><button data-retry>Retry account</button> <button data-logout>Sign out</button>');if(state.authState==="error")return pane(title,'<p>Could not verify your account. Please retry.</p><button data-retry>Retry account</button>');return guestGate(title,description);}
@@ -220,7 +221,7 @@ async function run(action,button){
  const editButtons=button?.closest("#edit")?.querySelectorAll("button[type=submit],button:not([type])");editButtons?.forEach(b=>b.disabled=true);
  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
  try{$("#warning").textContent="";$("#dialog [role=alert]")?.remove();await action();}
- catch(error){const message=authError(error);if($("#media-status"))$("#media-status").textContent=message;if($("#dialog").open){let alert=document.createElement("p");alert.setAttribute("role","alert");alert.className="form-error";alert.textContent=message;$("#dialog").prepend(alert);}else if($("#email")){let alert=$("#email .form-error");if(!alert){alert=document.createElement("p");alert.className="form-error";alert.setAttribute("role","alert");$("#email").prepend(alert);}alert.textContent=message;}else{$("#warning").textContent=message;toast(message);}}
+ catch(error){const message=authError(error);if($("#media-status"))$("#media-status").textContent=message;if($("#dialog").open){let alert=document.createElement("p");alert.setAttribute("role","alert");alert.className="form-error";alert.textContent=message;$("#dialog").prepend(alert);}else if($("#email")){let alert=$("#email .form-error");if(!alert){alert=document.createElement("p");alert.className="form-error";alert.setAttribute("role","alert");$("#email").prepend(alert);}alert.textContent=message;}else{$("#warning").textContent=message;toast(message,"error");}}
  finally{working=false;editButtons?.forEach(b=>b.disabled=false);if(button?.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
 document.addEventListener("input",e=>{e.target.setCustomValidity?.("");if(e.target.closest("#filters"))update($("#filters"));});
@@ -268,8 +269,8 @@ document.addEventListener("submit",e=>{
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
-  if(f.id==="checklist"){if(!await membership("Saving a checklist"))return;try{localStorage.setItem(checklistKey(state.session,f.dataset.id),JSON.stringify(new FormData(f).getAll("done")));toast("Checklist saved on this device.");}catch{toast("Device storage unavailable.");}return;}
-  if(f.id==="recovery"){await service.recovery(data.email);toast("If this account exists, check your email for a recovery link.");return;}
+  if(f.id==="checklist"){if(!await membership("Saving a checklist"))return;try{localStorage.setItem(checklistKey(state.session,f.dataset.id),JSON.stringify(new FormData(f).getAll("done")));toast("Checklist saved on this device.");}catch{toast("Device storage unavailable.","warning");}return;}
+  if(f.id==="recovery"){await service.recovery(data.email);toast("If this account exists, check your email for a recovery link.","info");return;}
   if(f.id==="reset-password"){if(!recoverySession)throw Error("Request a new password recovery email first.");const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));recoverySession=false;navigate("/dashboard",{replace:true});toast("Password updated.");return;}
   if(f.id==="email"){
    const next=safeNext(params.get("next"),location.href);if(next)try{sessionStorage.setItem("applikado.auth.next",next);}catch{}
@@ -330,6 +331,7 @@ const authFailure=new URLSearchParams(location.hash.slice(1));if(authFailure.has
 // Resolve the URL and paint the proper shell, even on a direct deep link.
 rewriteLinks(document);document.title=routeTitle(page)+" | AppliKado";if(page!=="index")pageShell();delete document.documentElement.dataset.deepLink;
 service.site().then(values=>{Object.assign(state,values);if(page==="index"&&$("#hero-intro"))$("#hero-intro").textContent=state.settings.intro;}).catch(()=>{});
+installGlobalSearch({getRows:publicCatalog,getContext:()=>({member:active(),online:true}),navigate});
 await loadRoute();
 
 if(authFailure.has("error_code"))$("#warning").textContent="That email sign-in link is no longer valid. Request a new link and use the latest email.";

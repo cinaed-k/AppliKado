@@ -46,3 +46,10 @@ Single-document SPA, session-first navbar, cached public catalog, clean and lega
 
 ## 5.0 student pages and navigation
 Saved navigation appears on session restoration, independent of profile/bookmark reads. Removed Categories from the navbar and moved to Explore-only browsing; added mobile bookmark shortcut, public deadlines and resources routes, and QCU SBCS1A About content. Shared footer and FAQ updated. 34 tests pass; online/offline builds and local HTTP route checks pass. No live Supabase or visual interaction validation. See STUDENT-PAGES-UPGRADE.md.
+
+### Final UI polish (16.0)
+- Six locally bundled generated illustrations for empty states and profile completion.
+- Global search uses the public catalog and page/organization shortcuts, with a native dialog and Ctrl/Command+K. No external search service or new database tables.
+- Profile completion is calculated from six existing fields; no new required fields or avatar requirement.
+- Feedback toast variants, mobile search access, and responsive layouts retained.
+- Automated test coverage added in `test/polish.test.mjs`.

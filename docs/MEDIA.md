@@ -15,3 +15,7 @@ These are illustrative stock photographs. The people pictured do not represent f
 | circuits.webp | Chengxin Zhao | https://www.pexels.com/photo/15470540/ |
 
 Barlow Condensed and DM Sans were distributed through Fontsource. The two SIL Open Font License texts are included in src/fonts and dist/fonts. AppliKado’s wordmark and A-and-checkmark graphic are original to this project.
+
+## Final UI polish illustrations
+
+`src/media/empty-{saved,applications,notifications,search,calendar,profile}.webp` are six generated illustrations created for AppliKado and converted to compact WebP files. They are decorative, use empty alternative text, and are separate from the existing logo and stock photography assets. Both builds copy these files from `src/media` automatically.
