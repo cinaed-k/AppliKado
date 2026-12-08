@@ -1483,3 +1483,20 @@ html[data-theme="dark"] .connection-notice{background:#382b16;color:#ffe3a0;bord
 @media (hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){
   .category-tile:hover,.feature:hover,.dashboard-card:hover,.match-card:hover,.ed-kpi:hover,.feature:hover>a img,.category-tile:hover .category-photo img{transform:none}
 }
+
+/* 20.2 — deliberate motion, no layout shifts or continuous effects. */
+@media (prefers-reduced-motion:no-preference){
+  .button,.secondary-button,.bar .nav-join{transition:background-color .24s ease,border-color .24s ease,color .24s ease,transform .22s ease}
+  .category-tile,.feature,.dashboard-card,.match-card,.ed-kpi{transition:transform .36s cubic-bezier(.22,.61,.36,1),border-color .25s ease}
+  .feature>a img,.category-photo img,.match-cover img,.dashboard-card img{transition:transform .65s cubic-bezier(.22,.61,.36,1)}
+  .match-cover{overflow:hidden}
+  .button .arrow,.secondary-button .arrow,.nav-join .arrow,.match-card-action .arrow{transition:transform .3s cubic-bezier(.22,.61,.36,1)}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .category-tile:hover,.feature:hover,.dashboard-card:hover,.match-card:hover,.ed-kpi:hover{transform:translateY(-5px)}
+  .feature:hover>a img,.category-tile:hover .category-photo img,.match-card:hover .match-cover img,.dashboard-card:hover img{transform:scale(1.055)}
+  .button:hover .arrow:not(.arrow--back):not(.arrow--external),.secondary-button:hover .arrow:not(.arrow--back):not(.arrow--external),.match-card:hover .match-card-action .arrow{transform:translateX(3px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .match-card:hover .match-cover img,.dashboard-card:hover img,.button:hover .arrow,.secondary-button:hover .arrow,.match-card:hover .match-card-action .arrow{transform:none}
+}
