@@ -55,6 +55,10 @@ export function connect(url,key) {
   if(!changed.length)throw Error("Another editor changed this listing. Reload before saving.");
  }
  return {identity,catalog,site,editorial,listing,auth:db.auth,
+  async pushRegister(sub){checked(await db.rpc('ak_push_register',{p_endpoint:sub.endpoint,p_p256dh:sub.keys?.p256dh,p_auth:sub.keys?.auth}));},
+  async pushRemove(endpoint){checked(await db.rpc('ak_push_remove',{p_endpoint:endpoint}));},
+  async pushRemoveAll(){checked(await db.rpc('ak_push_remove_all'));},
+  async pushStatus(endpoint){return checked(await db.rpc('ak_push_status',{p_endpoint:endpoint}));},
   async contentBackup(){return checked(await db.rpc("ak_content_backup"));},
   async mediaAudit(){return pages(()=>db.rpc("ak_media_inventory").order("path"));},
   avatarUrl(path){return /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/.test(path||'')?db.storage.from('ak-avatars').getPublicUrl(path).data.publicUrl:'';},

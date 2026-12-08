@@ -75,3 +75,9 @@ Implemented atomic profile RPC (migration 007), bounded Supabase fetch/route rea
 - Added public copyright/media credits and independent-project disclaimer, copyright concern contact flow, editorial rights declarations and additive image attribution migration.
 - Default hero uses the actual QCU location photo when available; local-first photo delivery and bounded build-time download, with clearly described stock fallbacks. Image binaries could not be fetched in the working environment; manual installation is documented.
 - 104 automated tests passed; offline build passed. Live SQL, online build, photograph transfer and trademark clearance remain pending.
+
+## 20.0 — Final release
+- About: purpose, mission, vision, student workflow and independent CMS responsibility.
+- CMS overview: responsive KPI cards, publication/category/submission charts and real 14-day member listing-day counts.
+- Optional Web Push: per-device opt-in, revocation, generic service-worker alerts, protected scheduled Supabase worker. Deployment and consent are required; not verified live.
+- Final release handover and demonstration/acceptance checklist: `docs/FINAL-RELEASE.md`.

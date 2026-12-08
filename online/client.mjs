@@ -1,3 +1,4 @@
+import {enablePush,disablePush,devicePushStatus} from "../src/push.mjs";
 import {createDirtyTracker,deadline,submissionIds} from "../src/reliability.mjs";
 import {settingsRows,homepagePreview,syncHomepage} from "../src/cms-tools.mjs";
 import {installGlobalSearch,showFeedback} from "../src/polish.mjs";
@@ -125,7 +126,8 @@ function renderContent(){
  // Keep a safe same-site destination on account-gate links.
  if(!active()&&["saved","contact","cms",...accountPages].includes(page))for(const a of $("#main").querySelectorAll('a[href="login.html"],a[href="register.html"]'))a.href=authLink(a.getAttribute("href").split(".")[0]);
 }
-function render(){if(dirty.inside($("main")))return;renderContent();rewriteLinks($("main"));}
+function refreshPushStatus(){const el=$("#push-status");if(!el)return;if(!document.body.dataset.pushKey){el.textContent="Device notifications are not configured by the editorial team yet.";$("[data-push-enable]").disabled=true;return;}devicePushStatus(service).then(text=>{if(el.isConnected)el.textContent=text;}).catch(()=>{if(el.isConnected)el.textContent="Could not verify this device. Try again.";});}
+function render(){if(dirty.inside($("main")))return;renderContent();rewriteLinks($("main"));refreshPushStatus();}
 function readRecent(id){try{return JSON.parse(localStorage.getItem("applikado.recent."+id)||"[]").filter(v=>typeof v==="string").slice(0,5);}catch{return [];}}
 function trackRecent(id){if(!state.session||!id)return;service.view(id).catch(()=>{});state.recent=[id,...readRecent(state.session).filter(v=>v!==id)].slice(0,5);try{localStorage.setItem("applikado.recent."+state.session,JSON.stringify(state.recent));}catch{}}
 function refreshDashboard(){if(page!=="dashboard"||!$("#dashboard-stats"))return;for(const [id,html] of [["dashboard-stats",dashboardStats(state)],["dashboard-recs",dashboardRecommendations(state)],["dashboard-deadlines",dashboardDeadlines(state)],["dashboard-apps",state.accountLoading?'<p role="status">Loading applications…</p>':applicationList((state.applicationRecords||[]).slice(0,3))],["dashboard-recent",dashboardRecent(state)]]){const el=$("#"+id);if(el){el.innerHTML=html;rewriteLinks(el);}}}
@@ -252,6 +254,7 @@ document.addEventListener("click",e=>{
  const image=e.target.closest('.image-zoom')?.querySelector("img")||e.target.closest('.detailphoto img,.listing-gallery img');if(image){formDialog("Image preview",`<img class="lightbox-image" src="${esc(image.currentSrc||image.src)}" alt="${esc(image.alt)}">`);return;}
  const b=e.target.closest("button");if(!b||!Object.keys(b.dataset).length)return;
  const d=b.dataset;
+ if("pushEnable" in d||"pushDisable" in d||"pushAll" in d){run(async()=>{if(!active())throw Error("Active account required.");if("pushEnable" in d){await enablePush(service,document.body.dataset.pushKey);toast("Device notifications enabled.");}else if("pushAll" in d){if(!confirm("Turn off notifications on every device linked to this account?"))return;await service.pushRemoveAll();try{await disablePush(service);}catch{}toast("Account device notifications disabled.");}else{await disablePush(service);toast("Device notifications disabled.");}refreshPushStatus();},b);return;}
  if("theme" in d){const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";try{localStorage.setItem("ak.theme",dark?"dark":"light");}catch{}syncTheme();return;}
  if(d.calendarExport){const r=state.rows.find(r=>r.id===d.calendarExport);if(r)downloadText(calendarFile(r),"applikado-deadline.ics","text/calendar");return;}
  if("homePreview" in d){const f=$("#settings");if(f&&validateForm(f))$("#homepage-preview").innerHTML=homepagePreview(Object.fromEntries(new FormData(f)));return;}
@@ -265,7 +268,7 @@ document.addEventListener("click",e=>{
  if("retry" in d){if(working||!allowLeave())return;dirty.clear();if($("#dialog").open)$("#dialog").close();invalidateCatalog();loadRoute({reloadIdentity:true});return;}
  run(async()=>{
   if("google" in d){if(!allowLeave())return;const next=safeNext(params.get("next"),location.href);if(next)sessionStorage.setItem("applikado.auth.next",next);await service.google();dirty.clear();return;}
-  if("logout" in d){if(!allowLeave())return;await service.signOut();dirty.clear();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
+  if("logout" in d){if(!allowLeave())return;try{await disablePush(service);}catch{toast("Could not fully remove device notifications. Check browser notification settings.","warning");}await service.signOut();dirty.clear();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
   if(!await membership(d.save?"Saving opportunities":d.apply?"Applying for opportunities":"This action"))return;
   if(d.report){const r=state.rows.find(r=>r.id===d.report);if(!r)return;formDialog("Report inaccurate listing",`<form id="report" class="stack" data-id="${esc(r.id)}"><label>Reason<textarea name="message" required maxlength="1800"></textarea></label><button class="button">Send report</button></form>`);return;}
   if(d.save){const enabled=!state.saved.includes(d.save);await service.save(d.save,state.session,enabled);state.saved=enabled?[...new Set([...state.saved,d.save])]:state.saved.filter(id=>id!==d.save);updateSaveButtons(d.save);toast(enabled?"Saved to your account.":"Removed from saved opportunities.");return;}

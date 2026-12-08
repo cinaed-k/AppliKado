@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createECDH} from 'node:crypto';
+import {editorialDashboard,editorialStats} from '../src/editorial-dashboard.mjs';
+import {vapidBytes,pushSupported} from '../src/push.mjs';
+import {info} from '../src/info.mjs';
+import {notificationsPage} from '../src/enhancements.mjs';
+const now=Date.parse('2026-12-08T00:00:00Z');
+const row={id:'x',status:'published',category:'Scholarship',deadline:'2099-01-01'};
+const state={online:true,rows:[row,{...row,id:'y',status:'draft'},{...row,id:'z',publish_at:'2099-01-01'},{...row,id:'trash',trashed_at:'2026-12-07'}],submissions:[{status:'Pending'}],metrics:{member_views:3,students:2,saved:0,applications:1,daily_views:[{day:'2026-12-08',count:3}]},saved:[],session:'x',users:new Map()};
+test('editorial charts distinguish published scheduled draft and trash',()=>{const d=editorialStats(state,now);assert.deepEqual(d.status.map(x=>x[1]),[1,1,1,1]);assert.equal(d.category[0][1],1);assert.deepEqual(d.trend,[['2026-12-08',3]]);assert.equal(d.submissions[0][1],1);});
+test('unavailable analytics are not fabricated; real zero remains zero',()=>{assert.match(editorialDashboard({...state,metrics:{saved:0}}),/Daily analytics are not available/);assert.match(editorialDashboard(state),/One signed-in member per listing per Manila day/);assert.equal(editorialStats({...state,metrics:{saved:0}}).metrics.find(x=>x[0]==='Saved bookmarks')[1],0);});
+test('purpose and mission are present on About',()=>{assert.match(info('about',{online:true}),/Our mission/);assert.match(info('about',{online:true}),/Our vision/);assert.match(info('about',{online:true}),/How AppliKado helps/);});
+test('device opt in, local and all-device revocation are present only online',()=>{const s={...state,rows:[]};assert.match(notificationsPage(s),/data-push-enable/);assert.match(notificationsPage(s),/data-push-all/);assert.doesNotMatch(notificationsPage({...s,online:false}),/data-push-enable/);});
+test('VAPID public key validation accepts uncompressed P-256 only',()=>{const k=createECDH('prime256v1');k.generateKeys();assert.deepEqual(Buffer.from(vapidBytes(k.getPublicKey().toString('base64url'))),k.getPublicKey());assert.throws(()=>vapidBytes('invalid'));assert.throws(()=>vapidBytes(Buffer.alloc(65).toString('base64url')));assert.equal(pushSupported({}),false);});
+test('push claim is restricted to service role and deduplicates per endpoint',()=>{const sql=readFileSync(new URL('../supabase/migrations/202612080010_final_release.sql',import.meta.url),'utf8');assert.match(sql,/primary key\(endpoint,event_key\)/);assert.match(sql,/revoke all on function public.ak_push_claim\(\) from public,anon,authenticated/);assert.match(sql,/grant execute on function public.ak_push_claim\(\) to service_role/);assert.match(sql,/for update of p skip locked/);assert.match(sql,/user_id=auth.uid\(\)/);assert.match(sql,/u.active/);assert.match(sql,/deadline between today and today\+3/);});
+test('service worker uses generic alerts and a fixed same-origin notification destination',()=>{const sw=readFileSync(new URL('../src/sw.js',import.meta.url),'utf8');assert.match(sw,/addEventListener\('push'/);assert.match(sw,/showNotification\('AppliKado'/);assert.match(sw,/new URL\('\/notifications',self.location.origin\)/);assert.doesNotMatch(sw,/e\.data\.json/);});
