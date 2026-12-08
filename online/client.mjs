@@ -97,7 +97,7 @@ function renderContent(){
  }else if(accountPages.includes(page)){
   if(!state.session)content=accountGate("Your student space","Sign in to access your dashboard, profile and applications.");
   else if(!member?.active)content=authPage();
-  else content=page==="toolkit"?toolkitPage(state,params):page==="dashboard"?dashboard(state):page==="applications"?applicationsPage(state):page==="match"?matchingPage(state):page==="notifications"?notificationsPage(state):profilePage(state);
+  else content=page==="toolkit"?toolkitPage(state,params):page==="dashboard"?dashboard(state):page==="applications"?applicationsPage(state):page==="match"?matchingPage(state,params):page==="notifications"?notificationsPage(state):profilePage(state);
  }else if(page==="login"||page==="register")content=authPage();
  else if(page==="cms"){
   formRevision=state.rows.find(r=>r.id===params.get("id"))?.revision;
@@ -268,7 +268,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("submit",e=>{
  const f=e.target;if(f.method==="dialog")return;
  if(f.classList.contains("hero-search")){e.preventDefault();navigate("explore.html?"+new URLSearchParams(new FormData(f)));return;}
- e.preventDefault();if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
+ e.preventDefault();if(f.id==="match-filters"){navigate("/match?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
