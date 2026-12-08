@@ -1,6 +1,6 @@
 // All routes are virtual: one index.html serves the application.
 import {categories} from './catalog.mjs';
-export const routePages=['index','explore',...categories.map(c=>c[0]),'opportunity','saved','about','resources','deadlines','faq','contact','login','register','profile','dashboard','applications','cms','match','notifications','calendar','organizations','privacy','terms','forgot-password','reset-password','not-found','onboarding','toolkit'];
+export const routePages=['index','explore',...categories.map(c=>c[0]),'opportunity','saved','about','resources','deadlines','faq','contact','login','register','profile','dashboard','applications','cms','match','notifications','calendar','organizations','privacy','terms','credits','forgot-password','reset-password','not-found','onboarding','toolkit'];
 export function parseRoute(input,base='https://applikado.invalid/'){
  try{
   const u=new URL(input,base);if(u.origin!==new URL(base).origin)return null;
@@ -13,7 +13,7 @@ export function parseRoute(input,base='https://applikado.invalid/'){
   return {page,id,params,href:(page==='index'?'/':'/'+page)+(params.size?'?'+params:'')+u.hash};
  }catch{return null;}
 }
-export const routeTitle=p=>categories.find(c=>c[0]===p)?.[1]||({index:'Find your next opportunity',explore:'Explore opportunities',saved:'Saved opportunities',opportunity:'Opportunity details',login:'Sign in',register:'Create an account',profile:'Your profile',dashboard:'Student dashboard',applications:'My applications',cms:'Editorial desk',contact:'Contact',about:'About us',resources:'Student resources',deadlines:'Upcoming deadlines',faq:'FAQs',match:'AppliMatch',notifications:'Notifications',calendar:'Opportunity calendar',organizations:'Organizations',privacy:'Privacy notice',terms:'Terms of use','forgot-password':'Reset your password','reset-password':'Choose a new password','not-found':'Page not found',onboarding:'Set up your profile',toolkit:'Application toolkit'}[p]);
+export const routeTitle=p=>categories.find(c=>c[0]===p)?.[1]||({index:'Find your next opportunity',explore:'Explore opportunities',saved:'Saved opportunities',opportunity:'Opportunity details',login:'Sign in',register:'Create an account',profile:'Your profile',dashboard:'Student dashboard',applications:'My applications',cms:'Editorial desk',contact:'Contact',about:'About us',resources:'Student resources',deadlines:'Upcoming deadlines',faq:'FAQs',match:'AppliMatch',notifications:'Notifications',calendar:'Opportunity calendar',organizations:'Organizations',privacy:'Privacy notice',terms:'Terms of use',credits:'Copyright & media credits','forgot-password':'Reset your password','reset-password':'Choose a new password','not-found':'Page not found',onboarding:'Set up your profile',toolkit:'Application toolkit'}[p]);
 export function rewriteLinks(root,base=document.baseURI){
  for(const a of root.querySelectorAll('a[href]')){
   const href=a.getAttribute('href');if(!href||href.startsWith('#')||a.hasAttribute('download'))continue;

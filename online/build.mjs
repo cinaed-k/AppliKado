@@ -1,3 +1,4 @@
+import {fetchLocationPhotos} from "../scripts/location-photos.mjs";
 import {readFile,writeFile,mkdir,cp,rm} from "node:fs/promises";
 import {existsSync} from "node:fs";
 import {fileURLToPath} from "node:url";
@@ -14,6 +15,7 @@ const dist=new URL("dist/",root);
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
 for(const dir of ["fonts","media"])await cp(new URL("src/"+dir,root),new URL(dir,dist),{recursive:true});
+if(process.env.AK_SKIP_LOCATION_DOWNLOAD!=="1")await fetchLocationPhotos(new URL("media/",dist));
 await cp(new URL("src/styles.css",root),new URL("styles.css",dist));
 // Transform the original presentation for the live bundle without changing offline files.
 const words={

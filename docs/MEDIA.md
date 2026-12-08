@@ -31,3 +31,7 @@ These external thumbnail sources are shown with author and CC BY-SA 4.0 license 
 | San Juan City Hall | Ralff Nestor Nacor | https://commons.wikimedia.org/wiki/File:San_Juan_City_Hall,_Metro_Manila,_Oct_2026.jpg |
 
 License: https://creativecommons.org/licenses/by-sa/4.0/. Other photographs are illustrative, not pictures of actual applicants or event participants. No organizer poster has been copied.
+
+## Phase 19.1 local-first delivery
+
+Original licensed JPEGs use `src/media/location-qcu.jpg`, `location-benilde.jpg` and `location-sanjuan.jpg` when supplied. The online build attempts to bundle the exact Wikimedia originals; otherwise the renderer tries the remote source and then the labeled stock fallback. See [COPYRIGHT-COMPLIANCE.md](COPYRIGHT-COMPLIANCE.md) for manual download links and license details. `/credits` centralizes attribution and the copyright concern procedure. New editor image associations require declared rights. A declaration is not independent verification.

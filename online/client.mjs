@@ -5,7 +5,7 @@ import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
 import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
 import {connect} from "./backend.mjs";
-import {esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl,resourceLinks} from "../src/catalog.mjs";
+import {mediaRightsForSave,esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl,resourceLinks} from "../src/catalog.mjs";
 import {home,homeFeatured,homeAccountAction,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
 import {info,field,area} from "../src/info.mjs";
 import {cms} from "../src/admin.mjs";
@@ -31,7 +31,7 @@ let catalogCache=null,catalogTask=null,catalogGeneration=0;
 function invalidateCatalog(){catalogCache=null;catalogTask=null;catalogGeneration++;}
 let recoverySession=false;
 const publicDir=p=>p!=="saved"&&isDir(p);
-const staticPage=p=>["about","resources","faq","privacy","terms","not-found","forgot-password","reset-password"].includes(p);
+const staticPage=p=>["about","resources","faq","privacy","terms","credits","not-found","forgot-password","reset-password"].includes(p);
 const filters={};
 const filterKeys=["query","category","location","sort"];
 function readFilters(){for(const k of filterKeys)filters[k]=params.get(k)||"";}
@@ -113,10 +113,10 @@ function renderContent(){
  else if(page==="cms"){
   formRevision=state.rows.find(r=>r.id===params.get("id"))?.revision;
   content=member?.active&&member.role==="editor"?cms(state,params):state.session?pane("Editor access required",'<p>Only authorized editors can manage the shared directory.</p>'+btn("login.html","View account")):accountGate("Editorial desk","Sign in with an authorized editor account to manage listings.");
- }else if(page==="contact")content=member?.active?pane(params.get("suggest")==="1"?"Suggest an opportunity":"Message the editors",'<p>Share a source URL and useful context. Suggestions are reviewed, not automatically published.</p><form class="stack" id="contact">'+field("Display name","name",member.name)+field("Subject","title",params.get("suggest")==="1"?"Opportunity suggestion":"")+area("Message","message")+'<button class="button">Send message</button></form>'):accountGate("Message the editors","Sign in or create an account before sending a message to the editorial team.");
+ }else if(page==="contact")content=member?.active?pane(params.get("copyright")==="1"?"Report a copyright concern":params.get("suggest")==="1"?"Suggest an opportunity":"Message the editors",'<p>Include the affected AppliKado URL and original source. For copyright concerns, explain your rights and requested action. Do not include sensitive records. Messages are reviewed by the editorial team.</p><form class="stack" id="contact">'+field("Display name","name",member.name)+field("Subject","title",params.get("copyright")==="1"?"Copyright concern: ":params.get("suggest")==="1"?"Opportunity suggestion":"")+area("Message","message")+'<button class="button">Send message</button></form>'):accountGate("Message the editors","Sign in or create an account before sending a message to the editorial team.");
  else if(page==="calendar")content=params.get("saved")==="1"&&!active()?accountGate("Saved deadlines","Sign in to see your saved deadlines."):calendar(state.rows,params.get("month"),params.get("category"),params.get("saved")==="1"?state.saved:null,!!state.session);
  else if(page==="organizations")content=organizationPage(state.rows,params.get("name"));
- else if(["privacy","terms"].includes(page))content=policyPage(page);
+ else if(["privacy","terms","credits"].includes(page))content=policyPage(page);
  else if(page==="not-found")content=pane("Page not found",'<p>This page may have moved or been removed.</p>'+btn("/explore","Explore opportunities"));
  else if(page==="forgot-password")content=pane("Reset your password",'<form id="recovery" class="stack"><label>Email<input type="email" name="email" required autocomplete="email"></label><button class="button">Send recovery email</button></form>');
  else if(page==="reset-password")content=pane("Choose a new password",recoverySession?'<form id="reset-password" class="stack"><label>New password<input type="password" name="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>Confirm password<input type="password" name="confirm" required autocomplete="new-password"></label><button class="button">Update password</button></form>':'<p>Open a valid password recovery link to continue.</p><a href="/forgot-password">Request recovery email</a>');
@@ -274,7 +274,7 @@ document.addEventListener("click",e=>{
   if(d.requestReview||d.approve||d.requestChanges){const id=d.requestReview||d.approve||d.requestChanges;const r=state.rows.find(r=>r.id===id&&!r.trashed_at&&r.status==="draft");if(!r)throw Error("Draft unavailable.");if(!d.requestReview&&!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");const review_state=d.requestReview?"requested":d.approve?"approved":"changes_requested";const {revision,created_at,...record}=r;await service.listing({...record,review_state},id,revision);invalidateCatalog();await loadRoute();toast("Editorial review updated.");return;}
   if(d.toggle){const r=state.rows.find(r=>r.id===d.toggle);const {revision,created_at,...record}=r;record.status=r.status==="draft"?"published":"draft";if(record.status==="published")record.publish_at=null;await service.listing(record,r.id,revision);invalidateCatalog();await loadRoute();toast("Publication updated.");}
   if(d.restore){const r=state.rows.find(r=>r.id===d.restore);if(!r)return;const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:null,publish_at:null},r.id,revision);invalidateCatalog();await loadRoute();toast("Restored as draft.");return;}
-  if(d.revision){const v=state.history.find(v=>String(v.id)===d.revision),r=state.rows.find(r=>r.id===v?.listing_id);if(!r||!confirm("Restore this revision as a draft?"))return;const {revision,created_at,...record}=v.snapshot;await service.listing({...record,status:"draft",review_state:r.review_state,trashed_at:null,publish_at:null},r.id,r.revision);invalidateCatalog();await loadRoute();toast("Revision restored as draft.");return;}
+  if(d.revision){const v=state.history.find(v=>String(v.id)===d.revision),r=state.rows.find(r=>r.id===v?.listing_id);if(!r||!confirm("Restore this revision as a draft?"))return;const {revision,created_at,...record}=v.snapshot;record.image_rights=record.image_rights||{};await service.listing({...record,status:"draft",review_state:r.review_state,trashed_at:null,publish_at:null},r.id,r.revision);invalidateCatalog();await loadRoute();toast("Revision restored as draft.");return;}
   if(d.delete){const r=state.rows.find(r=>r.id===d.delete);if(!r)return;formDialog("Move opportunity to trash?",`<p>${esc(r.title)} will be hidden from visitors. You can restore it later.</p><form id="trash" data-id="${esc(r.id)}"><button class="danger-button">Move to trash</button></form>`);return;}
   if(d.permanent){const r=state.rows.find(r=>r.id===d.permanent);if(!r)throw Error("Listing unavailable.");formDialog("Permanently delete opportunity?",'<p><strong>'+esc(r.title)+'</strong> will be removed from the shared database for every visitor. Saved bookmarks will be removed; submitted application records will be retained without a listing link. This cannot be undone.</p><p>To hide it temporarily, cancel and choose Unpublish instead.</p><form id="delete" data-id="'+esc(r.id)+'" data-revision="'+r.revision+'"><button class="danger-button">Permanently delete</button></form>');}
  },b);
@@ -305,17 +305,19 @@ document.addEventListener("submit",e=>{
   if(f.id==="apply"||f.id==="contact"){
    const r=f.id==="apply"?state.rows.find(r=>r.id===f.dataset.id):null;
    if(f.id==="apply"&&(!r||closed(r.deadline)||state.applications.includes(r.id)))throw Error("This opportunity is unavailable or already applied for.");
-   const submitted=await service.submit({id:submissionKeys.get(f),kind:r?"Practice application":"Contact message",title:r?.title||data.title,listing_id:r?.id||null,name:data.name,message:data.message});
+   const submitted=await service.submit({id:submissionKeys.get(f),kind:r?"Practice application":"Contact message",title:r?.title||(params.get("copyright")==="1"?"Copyright concern: "+data.title.replace(/^Copyright concern:\s*/i, "").slice(0,140):data.title),listing_id:r?.id||null,name:data.name,message:data.message});
    if(r){state.applicationRecords=[submitted,...(state.applicationRecords||[])];state.applications.push(r.id);document.querySelectorAll("[data-apply]").forEach(b=>{if(b.dataset.apply===r.id){b.disabled=true;b.textContent="Application submitted";}});}
    dirty.clean(f);submissionKeys.clear(f);if($("#dialog").open)$("#dialog").close();f.reset();toast("Received by the editorial team.");return;
   }
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
   if(f.id==="edit"){
    const id=f.dataset.id||"entry-"+crypto.randomUUID(), old=state.rows.find(r=>r.id===id), revision=formRevision;
-   const {remove_media,image_alt,publish_at,reuse_media,status:ignoredStatus,source_reviewed,...fields}=data;
+   const {remove_media,image_alt,publish_at,reuse_media,status:ignoredStatus,source_reviewed,rights_author,rights_source,rights_license,rights_confirm,...fields}=data;
    let paths=old?.image_paths||[];
    const files=Array.from(f.elements.namedItem("media_files")?.files||[]);
    const status=f.querySelector("#media-status");
+   const rightsInput={rights_author,rights_source,rights_license,rights_confirm};
+   if(files.length||reuse_media||rights_confirm==="yes")mediaRightsForSave(["new"],{},rightsInput,true);
    if(files.length){
     if(status)status.textContent="Checking and optimizing photos…";
     const prepared=await prepareImages(files);paths=[];
@@ -324,7 +326,7 @@ document.addEventListener("submit",e=>{
    if(fields.source_url&&!officialUrl(fields.source_url))throw Error("Use an HTTPS source URL.");
    const record={...fields,id,source_checked_at:fields.source_url&&source_reviewed==="yes"?new Date().toISOString():fields.source_url===old?.source_url?old.source_checked_at||null:null,publish_at:publish_at?new Date(publish_at+":00+08:00").toISOString():null,tags:data.tags.split(",").map(x=>x.trim()).filter(Boolean),status:e.submitter?.value==="published"?"published":"draft"};
    // Keep compatibility with 3.0 until an editor uses uploaded media.
-   if(paths.length||old?.image_paths!==undefined||files.length){record.image_paths=paths;record.image_alt=paths.length?(image_alt||""):"";}
+   if(paths.length||old?.image_paths!==undefined||files.length){record.image_paths=paths;record.image_alt=paths.length?(image_alt||""):"";record.image_rights=mediaRightsForSave(paths,old?.image_rights||{},rightsInput,Boolean(files.length||reuse_media||rights_confirm==="yes"));}
    if(status)status.textContent="Saving opportunity…";
    await service.listing(record,id,revision);dirty.clean(f);invalidateCatalog();if(f.isConnected)navigate("cms.html?tab="+(record.status==="draft"?"drafts":"listings"));else toast("Opportunity saved.");return;
   }

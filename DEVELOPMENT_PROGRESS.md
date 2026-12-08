@@ -70,3 +70,8 @@ Implemented atomic profile RPC (migration 007), bounded Supabase fetch/route rea
 - Actual attributed QCU/Benilde/San Juan location photos via licensed remote thumbnails, local fallbacks.
 - Non-destructive catalog migration 008, direct organizer links, practice application distinction.
 - Live acceptance and external image delivery pending. See `docs/CONTENT-FINALIZATION.md`.
+
+## 19.1 — Copyright & content compliance
+- Added public copyright/media credits and independent-project disclaimer, copyright concern contact flow, editorial rights declarations and additive image attribution migration.
+- Default hero uses the actual QCU location photo when available; local-first photo delivery and bounded build-time download, with clearly described stock fallbacks. Image binaries could not be fetched in the working environment; manual installation is documented.
+- 104 automated tests passed; offline build passed. Live SQL, online build, photograph transfer and trademark clearance remain pending.

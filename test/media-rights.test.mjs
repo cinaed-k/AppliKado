@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {campusPhoto,creditsPage,mediaRightsForSave,listingRightsCredit,heroPhoto,heroCredit} from '../src/catalog.mjs';
+import {parseRoute} from '../src/router.mjs';
+import {policyPage} from '../src/enhancements.mjs';
+import {editorForm} from '../src/admin.mjs';
+import {fetchLocationPhotos} from '../scripts/location-photos.mjs';
+const path='12345678-1234-1234-1234-123456789abc.webp', valid={rights_author:'Photographer',rights_source:'https://example.org/photo',rights_license:'CC BY-SA 4.0',rights_confirm:'yes'};
+test('new and reused images need permission and safe source before saving',()=>{for(const input of [{},{...valid,rights_confirm:''},{...valid,rights_source:'javascript:alert(1)'},{...valid,rights_license:'unknown'}])assert.throws(()=>mediaRightsForSave([path],{},input,true));const rights=mediaRightsForSave([path],{},valid,true);assert.deepEqual(rights[path],{author:'Photographer',source:'https://example.org/photo',license:'CC BY-SA 4.0',confirmed:true});assert.deepEqual(mediaRightsForSave([path],rights,{},false),rights);assert.deepEqual(mediaRightsForSave([],rights,{},false),{});assert.deepEqual(mediaRightsForSave([path],{},{}),{});});
+test('credits page, public attribution and upload form are connected',()=>{assert.equal(parseRoute('/credits').page,'credits');assert.equal(policyPage('credits'),creditsPage());assert.match(creditsPage(),/contact\?copyright=1/);assert.match(creditsPage(),/Pexels License/);assert.match(creditsPage(),/Gdfrdymldo1999/);assert.match(editorForm({},true),/name="rights_confirm"/);assert.doesNotMatch(editorForm({},false),/name="rights_confirm"/);assert.match(listingRightsCredit({image_paths:[path]}),/pending editorial review/);assert.match(listingRightsCredit({image_paths:[path],image_rights:mediaRightsForSave([path],{},valid,true)}),/creativecommons.org\/licenses\/by-sa/);});
+test('local-first location photo and fallback, custom hero remains intact',()=>{assert.match(campusPhoto('qcu'),/src="\/media\/location-qcu.jpg"/);assert.match(campusPhoto('qcu'),/remoteTried/);assert.match(heroPhoto('campus',''),/location-qcu/);assert.match(heroCredit('campus'),/CC BY-SA/);assert.match(heroPhoto('studio','Studio'),/studio.webp/);assert.equal(heroCredit('studio'),'');});
+test('download uses fixed sources, writes valid JPEG and prefers local assets',async()=>{const folder=await mkdtemp(join(tmpdir(),'ak-location-')),url=pathToFileURL(folder+'/');try{const bytes=Buffer.alloc(128);bytes[0]=255;bytes[1]=216;bytes[126]=255;bytes[127]=217;let calls=0;const fetcher=async source=>{assert.match(source,/^https:\/\/upload\.wikimedia\.org\//);calls++;return new Response(bytes,{headers:{'content-type':'image/jpeg'}});};assert.ok((await fetchLocationPhotos(url,{fetcher})).every(x=>x.status==='downloaded'));assert.equal(calls,3);assert.deepEqual(await readFile(new URL('location-qcu.jpg',url)),bytes);assert.ok((await fetchLocationPhotos(url,{fetcher})).every(x=>x.status==='local'));assert.equal(calls,3);}finally{await rm(folder,{recursive:true,force:true});}});
