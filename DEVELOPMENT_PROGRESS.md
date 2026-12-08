@@ -61,3 +61,6 @@ Saved navigation appears on session restoration, independent of profile/bookmark
 - Read-only Storage inventory compares all current and historical listing image references; unreferenced files older than seven days are flagged for administrator review, not automatically deleted.
 - Editorial listing/draft search and selection scope clarification.
 - Validation: 83 automated tests, offline build, 84 Chromium viewport/theme fixture checks; online build and live SQL/Supabase deployment unverified. See `docs/CMS-COMPLETION.md`.
+
+## Phase 18 — Production readiness
+Implemented atomic profile RPC (migration 007), bounded Supabase fetch/route reads, connectivity feedback, in-memory dirty-form protection, same-form submission retry IDs and GitHub quality workflow. Added source-level regression tests and a read-only schema audit. Live database permissions, SMTP, Vercel online build and real-device acceptance remain to be verified; see `docs/PRODUCTION-READINESS.md`.

@@ -1,3 +1,4 @@
+import {boundedFetch,sameSubmission} from "../src/reliability.mjs";
 import {createClient} from "@supabase/supabase-js";
 import {defaults,media,validate,categories,configureMediaOrigin,MEDIA_BUCKET,imagePathPattern,MAX_MEDIA_BYTES} from "../src/catalog.mjs";
 function checked({data,error}) { if(error)throw error;return data; }
@@ -6,7 +7,7 @@ async function pages(query) {
  for(let offset=0;;offset+=250){const data=checked(await query().range(offset,offset+249));all.push(...data);if(data.length<250)return all;}
 }
 export function connect(url,key) {
- const db=createClient(url,key);
+ const db=createClient(url,key,{global:{fetch:boundedFetch()}});
  configureMediaOrigin(url);
  async function identity(onSession=()=>{},onProfile=()=>{}){
   const {session}=checked(await db.auth.getSession());
@@ -66,7 +67,7 @@ export function connect(url,key) {
   async reset(password){checked(await db.auth.updateUser({password}));},
   async google(){checked(await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:new URL("/login.html",location.origin).href}}));},
 
-  async updateProfile(data){const row=checked(await db.rpc("ak_update_my_profile",data));const profile=Array.isArray(row)?row[0]:row;if(!profile?.id)throw Error("Profile update did not return an account.");return profile;},
+  async updateProfile(data){const row=checked(await db.rpc("ak_save_my_profile",data));const profile=Array.isArray(row)?row[0]:row;if(!profile?.id)throw Error("Profile update did not return an account.");return profile;},
   async uploadImage(blob){
    if(blob.type!=="image/webp"||blob.size<1||blob.size>MAX_MEDIA_BYTES)throw Error("Invalid image size or format.");
    const path=crypto.randomUUID()+".webp";
@@ -77,7 +78,14 @@ export function connect(url,key) {
   async email(email,name,register){checked(await db.auth.signInWithOtp({email,options:{shouldCreateUser:register,emailRedirectTo:new URL("/login.html",location.origin).href,...(register?{data:{display_name:name}}:{})}}));},
   async signOut(){checked(await db.auth.signOut({scope:"local"}));},
   async save(id,user,enabled){const q=db.from("ak_saved");checked(enabled?await q.upsert({user_id:user,listing_id:id},{onConflict:"user_id,listing_id",ignoreDuplicates:true}):await q.delete().eq("user_id",user).eq("listing_id",id));},
-  async submit(row){return checked(await db.from("ak_submissions").insert(row).select("id,listing_id,title,status,date").single());},
+  async submit(row){
+   const result=await db.from("ak_submissions").insert(row).select("id,listing_id,title,status,date").single();
+   if(result.error?.code==="23505"&&row.id){
+    const existing=checked(await db.from("ak_submissions").select("id,kind,listing_id,title,name,message,status,date").eq("id",row.id).maybeSingle());
+    if(sameSubmission(existing,row))return existing;
+   }
+   return checked(result);
+  },
   async review(id,status){checked(await db.from("ak_submissions").update({status}).eq("id",id).select("id").single());},
   async user(id,role,active){checked(await db.from("ak_profiles").update({role,active}).eq("id",id).select("id").single());},
   async values(rows){checked(await db.from("ak_site_values").upsert(rows));}

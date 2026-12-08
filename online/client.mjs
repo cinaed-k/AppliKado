@@ -1,3 +1,4 @@
+import {createDirtyTracker,deadline,submissionIds} from "../src/reliability.mjs";
 import {settingsRows,homepagePreview,syncHomepage} from "../src/cms-tools.mjs";
 import {installGlobalSearch,showFeedback} from "../src/polish.mjs";
 import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml} from "../src/toolkit.mjs";
@@ -17,6 +18,15 @@ let initial=parseRoute(location.href,location.href)||parseRoute("/not-found",loc
 document.body.dataset.page=page;document.body.dataset.id=initial.id;
 const service=connect(document.body.dataset.url,document.body.dataset.key);
 let state={online:true,rows:[],settings:{...defaults},media:{...media},saved:[],applications:[],applicationRecords:[],accountLoading:true,recent:[],session:"",users:new Map(),submissions:[],loading:true,authState:"pending",page},working=false,formRevision,timer,routeVersion=0,identityReady=false,identityPromise,identityVersion=0;
+const dirty=createDirtyTracker(document),submissionKeys=submissionIds();
+let lastRoute=location.pathname+location.search+location.hash;
+const leaveMessage="You have unsaved changes. Leave this page and discard them?";
+function allowLeave(){return !dirty.has()||confirm(leaveMessage);}
+function allowDialogClose(d){if(working)return false;if(dirty.inside(d)&&!confirm(leaveMessage))return false;dirty.clearInside(d);return true;}
+window.addEventListener('beforeunload',e=>{if(working||dirty.has()){e.preventDefault();e.returnValue='';}});
+const connection=document.createElement('div');connection.className='connection-notice';connection.setAttribute('role','status');connection.hidden=true;document.querySelector('#warning').before(connection);
+function syncConnection(){connection.hidden=navigator.onLine!==false;connection.textContent=connection.hidden?'':'You are offline. Reconnect before saving changes. Your current form stays open.';}
+window.addEventListener('online',syncConnection);window.addEventListener('offline',syncConnection);syncConnection();
 let catalogCache=null,catalogTask=null,catalogGeneration=0;
 function invalidateCatalog(){catalogCache=null;catalogTask=null;catalogGeneration++;}
 let recoverySession=false;
@@ -114,7 +124,7 @@ function renderContent(){
  // Keep a safe same-site destination on account-gate links.
  if(!active()&&["saved","contact","cms",...accountPages].includes(page))for(const a of $("#main").querySelectorAll('a[href="login.html"],a[href="register.html"]'))a.href=authLink(a.getAttribute("href").split(".")[0]);
 }
-function render(){renderContent();rewriteLinks($("main"));}
+function render(){if(dirty.inside($("main")))return;renderContent();rewriteLinks($("main"));}
 function readRecent(id){try{return JSON.parse(localStorage.getItem("applikado.recent."+id)||"[]").filter(v=>typeof v==="string").slice(0,5);}catch{return [];}}
 function trackRecent(id){if(!state.session||!id)return;service.view(id).catch(()=>{});state.recent=[id,...readRecent(state.session).filter(v=>v!==id)].slice(0,5);try{localStorage.setItem("applikado.recent."+state.session,JSON.stringify(state.recent));}catch{}}
 function refreshDashboard(){if(page!=="dashboard"||!$("#dashboard-stats"))return;for(const [id,html] of [["dashboard-stats",dashboardStats(state)],["dashboard-recs",dashboardRecommendations(state)],["dashboard-deadlines",dashboardDeadlines(state)],["dashboard-apps",state.accountLoading?'<p role="status">Loading applications…</p>':applicationList((state.applicationRecords||[]).slice(0,3))],["dashboard-recent",dashboardRecent(state)]]){const el=$("#"+id);if(el){el.innerHTML=html;rewriteLinks(el);}}}
@@ -123,19 +133,19 @@ function loadIdentity(){
  const version=++identityVersion;identityReady=false;state.accountLoading=true;
  let resolveProfile,rejectProfile;profilePromise=new Promise((resolve,reject)=>{resolveProfile=resolve;rejectProfile=reject;});profilePromise.catch(()=>{});
  if(!state.session)state.authState="pending";updateHeader();
- const task=service.identity(user=>{
+ const task=deadline(service.identity(user=>{
   if(version!==identityVersion)return;
   const id=user?.id||"";
   if(id!==state.session){state.users=new Map();state.saved=[];state.applications=[];state.applicationRecords=[];state.recent=[];}
   state.session=id;state.accountEmail=user?.email||"";state.recent=id?readRecent(id):[];if(!id)resolveProfile();state.accountName=user?.user_metadata?.display_name||user?.email?.split("@")[0]||"Your account";state.authState=id?"member":"guest";updateHeader();
- },profile=>{if(version===identityVersion){Object.assign(state,profile);updateHeader();resolveProfile();}}).then(auth=>{
+ },profile=>{if(version===identityVersion){Object.assign(state,profile);updateHeader();resolveProfile();}})).then(auth=>{
   if(version===identityVersion){Object.assign(state,auth);state.accountLoading=false;identityReady=true;resolveProfile();state.authState=auth.accountError?"error":auth.session?"member":"guest";updateHeader();}return auth;
- }).catch(error=>{rejectProfile(error);if(version===identityVersion){identityPromise=undefined;identityReady=false;state.authState="error";updateHeader();}throw error;});
+ }).catch(error=>{rejectProfile(error);if(version===identityVersion){++identityVersion;identityPromise=undefined;identityReady=false;state.accountLoading=false;state.accountError=true;state.authState="error";updateHeader();}throw error;});
  identityPromise=task;task.catch(()=>{});return task;
 }
 function publicCatalog(){
  if(catalogCache&&Date.now()-catalogCache.at<60000)return Promise.resolve(catalogCache.rows);
- if(!catalogTask){const generation=catalogGeneration;const task=service.catalog("explore",state,"").then(rows=>{if(generation===catalogGeneration)catalogCache={rows,at:Date.now()};return rows;}).finally(()=>{if(catalogTask===task)catalogTask=null;});catalogTask=task;}
+ if(!catalogTask){const generation=catalogGeneration;const task=deadline(service.catalog("explore",state,"")).then(rows=>{if(generation===catalogGeneration)catalogCache={rows,at:Date.now()};return rows;}).finally(()=>{if(catalogTask===task)catalogTask=null;});catalogTask=task;}
  return catalogTask;
 }
 function pageShell(){
@@ -174,12 +184,12 @@ async function loadRoute({reloadIdentity=false}={}){
   const authNeeded=["saved","cms"].includes(p);
   const rowsTask=authNeeded?authTask.then(()=>service.catalog(p,state,id)):publicDir(p)?publicCatalog():p==="opportunity"&&catalogCache&&Date.now()-catalogCache.at<60000&&catalogCache.rows.some(r=>r.id===id)?Promise.resolve(catalogCache.rows.filter(r=>r.id===id)):service.catalog(p,state,id);
   const publicResults=p==="index"||(isDir(p)&&p!=="saved");
-  if(publicResults){const rows=await rowsTask;if(version!==routeVersion)return;Object.assign(state,{rows,loading:false});render();}
-  const [rows]=await Promise.all([rowsTask,authTask]);
+  if(publicResults){const rows=await deadline(rowsTask);if(version!==routeVersion)return;Object.assign(state,{rows,loading:false});render();}
+  const [rows]=await Promise.all([deadline(rowsTask),authTask]);
   if(version!==routeVersion)return;
   Object.assign(state,{rows,loading:false});
   if(p==="cms"&&active()&&state.users.get(state.session)?.role==="editor"){
-   const [data,site]=await Promise.all([service.editorial(),service.site()]);if(version!==routeVersion)return;Object.assign(state,data,site,{mediaAudit:null});
+   const [data,site]=await deadline(Promise.all([service.editorial(),service.site()]));if(version!==routeVersion)return;Object.assign(state,data,site,{mediaAudit:null});
   }
   if((p==="login"||p==="register")&&active()){
    let next=safeNext(params.get("next"),location.href);try{next=next||safeNext(sessionStorage.getItem("applikado.auth.next"),location.href);sessionStorage.removeItem("applikado.auth.next");}catch{}
@@ -189,7 +199,7 @@ async function loadRoute({reloadIdentity=false}={}){
   if(p==="opportunity"&&state.rows.length)trackRecent(id);
   if(publicResults){updateHeader();document.querySelectorAll("[data-apply]").forEach(b=>{if(state.applications.includes(b.dataset.apply)){b.disabled=true;b.textContent="Application submitted";}});document.querySelectorAll("[data-save]").forEach(b=>{const saved=state.saved.includes(b.dataset.save);b.setAttribute("aria-pressed",String(saved));const r=state.rows.find(r=>r.id===b.dataset.save);b.setAttribute("aria-label",(saved?"Unsave ":"Save ")+(r?.title||"opportunity"));});}else render();
  }catch(error){
-  if(version!==routeVersion)return;const hadRows=!state.loading;state.loading=false;
+  if(version!==routeVersion)return;if(dirty.inside($("main"))){$("#warning").textContent=authError(error);return;}const hadRows=!state.loading;state.loading=false;
   if(hadRows&&(p==="index"||isDir(p)&&p!=="saved")){identityReady=false;$("#warning").textContent="Account data is unavailable. You can still browse; reload before signing in or saving.";return;}
   const message=esc(authError(error));const retry='<div class="empty error-state" role="alert"><h2>Could not load this content</h2><p>'+message+'</p><button data-retry>Try again</button></div>';
   const region=isDir(p)?$("#output"):p==="index"?$("#home-featured"):p==="deadlines"?$("#deadline-results"):null;
@@ -197,10 +207,12 @@ async function loadRoute({reloadIdentity=false}={}){
  }
 }
 function navigate(href,{replace=false,pop=false}={}){
+ if((pop&&working)||(!working&&!allowLeave())){if(pop)history.pushState(null,"",lastRoute);return false;}
  const route=parseRoute(href,document.baseURI)||parseRoute("/not-found",document.baseURI);
  clearPreviews();
  const previous=page,keepDirectory=publicDir(previous)&&publicDir(route.page)&&$("#filters");
  if(!pop){if(replace)history.replaceState(null,"",route.href);else if(route.href!==location.pathname+location.search+location.hash)history.pushState(null,"",route.href);}
+ lastRoute=location.pathname+location.search+location.hash;dirty.clear();
  page=route.page;params=route.params;document.body.dataset.page=page;document.body.dataset.id=route.id;readFilters();
  document.title=routeTitle(page)+" | AppliKado";if($("#dialog").open)$("#dialog").close();
  document.querySelectorAll("header details[open]").forEach(d=>d.open=false);
@@ -210,15 +222,15 @@ function navigate(href,{replace=false,pop=false}={}){
 }
 function update(f){
  const data=new FormData(f);for(const k of filterKeys)filters[k]=String(data.get(k)||"");
- const q=new URLSearchParams(Object.entries(filters).filter(([,v])=>v&&v!=="soon"));history.replaceState(null,"",location.pathname+(q.size?"?"+q:""));output();
+ const q=new URLSearchParams(Object.entries(filters).filter(([,v])=>v&&v!=="soon"));history.replaceState(null,"",location.pathname+(q.size?"?"+q:""));lastRoute=location.pathname+location.search+location.hash;output();
 }
 function updateSaveButtons(id){
  const saved=state.saved.includes(id);
  document.querySelectorAll("[data-save]").forEach(b=>{if(b.dataset.save!==id)return;b.setAttribute("aria-pressed",String(saved));const r=state.rows.find(r=>r.id===id);b.setAttribute("aria-label",(saved?"Unsave ":"Save ")+(r?.title||"opportunity"));});
  updateHeader();if(page==="saved"&&!saved)output();
 }
-async function run(action,button){
- if(working)return;working=true;
+async function run(action,button,{local=false}={}){
+ if(working)return;if(!local&&navigator.onLine===false){toast("You are offline. Reconnect before saving or sending requests.","warning");return;}working=true;
  const editButtons=button?.closest("#edit")?.querySelectorAll("button[type=submit],button:not([type])");editButtons?.forEach(b=>b.disabled=true);
  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
  try{$("#warning").textContent="";$("#dialog [role=alert]")?.remove();await action();}
@@ -233,7 +245,7 @@ document.addEventListener("change",e=>{
  if(e.target.closest("#edit")&&["media_files","image","remove_media"].includes(e.target.name))previewMedia(e.target);
 });
 document.addEventListener("click",e=>{
- const a=e.target.closest("a[href]");if(a?.getAttribute("href")==="#main"){e.preventDefault();const main=$("#main");main.tabIndex=-1;main.focus();main.scrollIntoView();return;}if(a&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!a.target&&!a.hasAttribute("download")&&!a.getAttribute("href").startsWith("#")){const route=parseRoute(a.href,location.href);if(route){e.preventDefault();if(a.closest('.split-list')&&route.page==='opportunity'&&matchMedia('(min-width:1100px)').matches){state.selected=route.id;const r=state.rows.find(r=>r.id===route.id);if(r){$('#split-detail').innerHTML=detail(r.id,state);rewriteLinks($('#split-detail'));document.querySelectorAll('.split-list .listing').forEach(x=>x.classList.toggle('selected-listing',x.dataset.id===r.id));trackRecent(r.id);$('#split-detail').scrollTop=0;$('#split-detail').focus({preventScroll:true});return;}}navigate(route.href);return;}}
+ const a=e.target.closest("a[href]");if(a?.getAttribute("href")==="#main"){e.preventDefault();const main=$("#main");main.tabIndex=-1;main.focus();main.scrollIntoView();return;}if(a&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!a.target&&!a.hasAttribute("download")&&!a.getAttribute("href").startsWith("#")){const route=parseRoute(a.href,location.href);if(route){e.preventDefault();if(working){toast("A request is in progress. Please wait until it finishes.","info");return;}if(a.closest('.split-list')&&route.page==='opportunity'&&matchMedia('(min-width:1100px)').matches){state.selected=route.id;const r=state.rows.find(r=>r.id===route.id);if(r){$('#split-detail').innerHTML=detail(r.id,state);rewriteLinks($('#split-detail'));document.querySelectorAll('.split-list .listing').forEach(x=>x.classList.toggle('selected-listing',x.dataset.id===r.id));trackRecent(r.id);$('#split-detail').scrollTop=0;$('#split-detail').focus({preventScroll:true});return;}}navigate(route.href);return;}}
  if(!e.target.closest("header details"))document.querySelectorAll("header details[open]").forEach(d=>d.open=false);
  const image=e.target.closest('.image-zoom')?.querySelector("img")||e.target.closest('.detailphoto img,.listing-gallery img');if(image){formDialog("Image preview",`<img class="lightbox-image" src="${esc(image.currentSrc||image.src)}" alt="${esc(image.alt)}">`);return;}
  const b=e.target.closest("button");if(!b||!Object.keys(b.dataset).length)return;
@@ -248,10 +260,10 @@ document.addEventListener("click",e=>{
  if("preview" in d){const f=$('#edit'),data=Object.fromEntries(new FormData(f));formDialog("Listing preview",`<h2>${esc(data.title)}</h2><p>${esc(data.organization)} · ${esc(data.category)}</p><p>${formattedText(data.summary)}</p><h3>Eligibility</h3><p>${formattedText(data.audience)}</p><h3>Requirements</h3><p>${formattedText(data.details)}</p>`);return;}
 
  if("clear" in d){const f=$("#filters");for(const el of f.querySelectorAll("input,select"))if(!el.disabled)el.value=el.name==="sort"?"soon":"";update(f);return;}
- if("retry" in d){invalidateCatalog();loadRoute({reloadIdentity:true});return;}
+ if("retry" in d){if(working||!allowLeave())return;dirty.clear();if($("#dialog").open)$("#dialog").close();invalidateCatalog();loadRoute({reloadIdentity:true});return;}
  run(async()=>{
-  if("google" in d){const next=safeNext(params.get("next"),location.href);if(next)sessionStorage.setItem("applikado.auth.next",next);await service.google();return;}
-  if("logout" in d){await service.signOut();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
+  if("google" in d){if(!allowLeave())return;const next=safeNext(params.get("next"),location.href);if(next)sessionStorage.setItem("applikado.auth.next",next);await service.google();dirty.clear();return;}
+  if("logout" in d){if(!allowLeave())return;await service.signOut();dirty.clear();++identityVersion;Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountLoading:false,authState:"guest",accountName:"",accountEmail:""});identityReady=true;identityPromise=Promise.resolve({session:""});profilePromise=Promise.resolve();navigate("/",{replace:true});return;}
   if(!await membership(d.save?"Saving opportunities":d.apply?"Applying for opportunities":"This action"))return;
   if(d.report){const r=state.rows.find(r=>r.id===d.report);if(!r)return;formDialog("Report inaccurate listing",`<form id="report" class="stack" data-id="${esc(r.id)}"><label>Reason<textarea name="message" required maxlength="1800"></textarea></label><button class="button">Send report</button></form>`);return;}
   if(d.save){const enabled=!state.saved.includes(d.save);await service.save(d.save,state.session,enabled);state.saved=enabled?[...new Set([...state.saved,d.save])]:state.saved.filter(id=>id!==d.save);updateSaveButtons(d.save);toast(enabled?"Saved to your account.":"Removed from saved opportunities.");return;}
@@ -266,34 +278,34 @@ document.addEventListener("click",e=>{
  },b);
 });
 document.addEventListener("submit",e=>{
- const f=e.target;if(f.method==="dialog")return;
+ const f=e.target;if(f.method==="dialog"){if(!allowDialogClose(f.closest("dialog")))e.preventDefault();return;}
  if(f.classList.contains("hero-search")){e.preventDefault();navigate("explore.html?"+new URLSearchParams(new FormData(f)));return;}
- e.preventDefault();if(f.id==="match-filters"){navigate("/match?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
+ e.preventDefault();if(working)return;if(f.id==="match-filters"){navigate("/match?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="cms-list-search"){navigate("/cms?"+new URLSearchParams(new FormData(f)));return;}if(f.id==="calendar-filter"){navigate('/calendar?'+new URLSearchParams(new FormData(f)));return;}if(f.id==="email"&&e.submitter?.value==="link"){f.elements.password.value="";}if(!validateForm(f))return;
  if(f.id==="filters"){update(f);return;}
  const data=Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,String(v).trim()]));
  run(async()=>{
-  if(f.id==="checklist"){if(!await membership("Saving a checklist"))return;try{localStorage.setItem(checklistKey(state.session,f.dataset.id),JSON.stringify(new FormData(f).getAll("done")));toast("Checklist saved on this device.");}catch{toast("Device storage unavailable.","warning");}return;}
-  if(f.id==="recovery"){await service.recovery(data.email);toast("If this account exists, check your email for a recovery link.","info");return;}
-  if(f.id==="reset-password"){if(!recoverySession)throw Error("Request a new password recovery email first.");const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));recoverySession=false;navigate("/dashboard",{replace:true});toast("Password updated.");return;}
+  if(f.id==="checklist"){if(!await membership("Saving a checklist"))return;try{localStorage.setItem(checklistKey(state.session,f.dataset.id),JSON.stringify(new FormData(f).getAll("done")));dirty.clean(f);toast("Checklist saved on this device.");}catch{toast("Device storage unavailable.","warning");}return;}
+  if(f.id==="recovery"){await service.recovery(data.email);dirty.clean(f);toast("If this account exists, check your email for a recovery link.","info");return;}
+  if(f.id==="reset-password"){if(!recoverySession)throw Error("Request a new password recovery email first.");const raw=new FormData(f);if(raw.get("password")!==raw.get("confirm"))throw Error("Passwords do not match.");await service.reset(raw.get("password"));dirty.clean(f);recoverySession=false;navigate("/dashboard",{replace:true});toast("Password updated.");return;}
   if(f.id==="email"){
    const next=safeNext(params.get("next"),location.href);if(next)try{sessionStorage.setItem("applikado.auth.next",next);}catch{}
-   if(e.submitter?.value==="password"){const password=new FormData(f).get("password");if(!password||password.length<8)throw Error("Enter a password with at least 8 characters.");const result=await service.password(data.email,password,data.name,page==="register");if(result.session){await loadIdentity();navigate(next||(state.users.get(state.session)?.course?"/dashboard":"/onboarding"),{replace:true});return;}f.innerHTML='<p role="status">Check your inbox to verify your email.</p>';return;}
-   await service.email(data.email,data.name,page==="register");f.innerHTML='<div class="form-success" role="status"><strong>Check your inbox.</strong><p>We sent a secure sign-in link to '+esc(data.email)+'. Open it to continue. Check spam if needed.</p><a href="'+esc(location.pathname+location.search)+'">Use a different email</a></div>';return;
+   if(e.submitter?.value==="password"){const password=new FormData(f).get("password");if(!password||password.length<8)throw Error("Enter a password with at least 8 characters.");const result=await service.password(data.email,password,data.name,page==="register");dirty.clean(f);if(result.session){await loadIdentity();navigate(next||(state.users.get(state.session)?.course?"/dashboard":"/onboarding"),{replace:true});return;}f.innerHTML='<p role="status">Check your inbox to verify your email.</p>';return;}
+   await service.email(data.email,data.name,page==="register");dirty.clean(f);f.innerHTML='<div class="form-success" role="status"><strong>Check your inbox.</strong><p>We sent a secure sign-in link to '+esc(data.email)+'. Open it to continue. Check spam if needed.</p><a href="'+esc(location.pathname+location.search)+'">Use a different email</a></div>';return;
   }
   if(!await membership("Submitting this form"))return;
-  if(f.id==='avatar-settings'){const files=Array.from(f.elements.avatar.files);if(files.length!==1)throw Error('Choose a photo.');const [blob]=await prepareImages(files);const path=await service.avatar(blob,state.session);state.users.get(state.session).avatar_path=path;render();toast('Profile photo saved.');return;}
-  if(f.dataset.track){await service.track(f.dataset.track,state.session,data.stage,data.notes);const record=state.applicationRecords.find(r=>r.id===f.dataset.track);if(record)Object.assign(record,{stage:data.stage,notes:data.notes});toast("Progress saved.");return;}
-  if(f.id==="report"){const r=state.rows.find(r=>r.id===f.dataset.id);if(!r)throw Error("Listing unavailable.");await service.submit({kind:"Contact message",title:"Report: "+r.title.slice(0,150),listing_id:null,name:state.users.get(state.session).name,message:data.message});$("#dialog").close();toast("Report sent to the editorial team.");return;}
+  if(f.id==='avatar-settings'){const files=Array.from(f.elements.avatar.files);if(files.length!==1)throw Error('Choose a photo.');const [blob]=await prepareImages(files);const path=await service.avatar(blob,state.session);state.users.get(state.session).avatar_path=path;dirty.clean(f);render();toast('Profile photo saved.');return;}
+  if(f.dataset.track){await service.track(f.dataset.track,state.session,data.stage,data.notes);const record=state.applicationRecords.find(r=>r.id===f.dataset.track);if(record)Object.assign(record,{stage:data.stage,notes:data.notes});dirty.clean(f);toast("Progress saved.");return;}
+  if(f.id==="report"){const r=state.rows.find(r=>r.id===f.dataset.id);if(!r)throw Error("Listing unavailable.");await service.submit({id:submissionKeys.get(f),kind:"Contact message",title:"Report: "+r.title.slice(0,150),listing_id:null,name:state.users.get(state.session).name,message:data.message});dirty.clean(f);submissionKeys.clear(f);$("#dialog").close();toast("Report sent to the editorial team.");return;}
   if(f.id==="profile-settings"){
-   const profile=await service.updateProfile({p_name:data.name,p_university:data.university,p_course:data.course,p_year_level:data.year_level,p_interests:new FormData(f).getAll("interests")});
-   await service.preferences(data.preferred_location||"");profile.preferred_location=data.preferred_location||"";state.users.set(state.session,profile);state.accountName=profile.name;updateHeader();if(page==="onboarding")navigate("/dashboard");else if(page==="profile")render();toast("Profile saved to your account.");return;
+   const profile=await service.updateProfile({p_name:data.name,p_university:data.university,p_course:data.course,p_year_level:data.year_level,p_interests:new FormData(f).getAll("interests"),p_location:data.preferred_location||""});
+   dirty.clean(f);state.users.set(state.session,profile);state.accountName=profile.name;updateHeader();if(page==="onboarding")navigate("/dashboard");else if(page==="profile")render();toast("Profile saved to your account.");return;
   }
   if(f.id==="apply"||f.id==="contact"){
    const r=f.id==="apply"?state.rows.find(r=>r.id===f.dataset.id):null;
    if(f.id==="apply"&&(!r||closed(r.deadline)||state.applications.includes(r.id)))throw Error("This opportunity is unavailable or already applied for.");
-   const submitted=await service.submit({kind:r?"Practice application":"Contact message",title:r?.title||data.title,listing_id:r?.id||null,name:data.name,message:data.message});
+   const submitted=await service.submit({id:submissionKeys.get(f),kind:r?"Practice application":"Contact message",title:r?.title||data.title,listing_id:r?.id||null,name:data.name,message:data.message});
    if(r){state.applicationRecords=[submitted,...(state.applicationRecords||[])];state.applications.push(r.id);document.querySelectorAll("[data-apply]").forEach(b=>{if(b.dataset.apply===r.id){b.disabled=true;b.textContent="Application submitted";}});}
-   if($("#dialog").open)$("#dialog").close();f.reset();toast("Received by the editorial team.");return;
+   dirty.clean(f);submissionKeys.clear(f);if($("#dialog").open)$("#dialog").close();f.reset();toast("Received by the editorial team.");return;
   }
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
   if(f.id==="edit"){
@@ -312,7 +324,7 @@ document.addEventListener("submit",e=>{
    // Keep compatibility with 3.0 until an editor uses uploaded media.
    if(paths.length||old?.image_paths!==undefined||files.length){record.image_paths=paths;record.image_alt=paths.length?(image_alt||""):"";}
    if(status)status.textContent="Saving opportunity…";
-   await service.listing(record,id,revision);invalidateCatalog();if(f.isConnected)navigate("cms.html?tab="+(record.status==="draft"?"drafts":"listings"));else toast("Opportunity saved.");return;
+   await service.listing(record,id,revision);dirty.clean(f);invalidateCatalog();if(f.isConnected)navigate("cms.html?tab="+(record.status==="draft"?"drafts":"listings"));else toast("Opportunity saved.");return;
   }
   if(f.id==="trash"){const r=state.rows.find(r=>r.id===f.dataset.id);if(!r)throw Error("Listing unavailable.");const {revision,created_at,...record}=r;await service.listing({...record,status:"draft",trashed_at:new Date().toISOString()},r.id,revision);invalidateCatalog();$("#dialog").close();navigate("/cms?tab=trash");toast("Moved to trash.");return;}
   if(f.id==="bulk-listings"){const ids=new FormData(f).getAll("selected");if(!ids.length)throw Error("Select at least one listing.");if(!confirm(`Apply ${data.operation} to ${ids.length} listings?`))return;let completed=0;try{for(const id of ids){const r=state.rows.find(r=>r.id===id&&!r.trashed_at);if(!r)continue;const {revision,created_at,...record}=r;await service.listing({...record,status:data.operation==="publish"?"published":"draft",...(data.operation==="trash"?{trashed_at:new Date().toISOString()}:{}),...(data.operation==="publish"?{publish_at:null}:{})},r.id,revision);completed++;}}finally{invalidateCatalog();await loadRoute();toast(`${completed} listing changes saved.`);}return;}
@@ -321,20 +333,22 @@ document.addEventListener("submit",e=>{
   else if(f.dataset.user){if(!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");await service.user(f.dataset.user,data.role,data.active==="yes");}
   else if(f.dataset.media){await service.values([{kind:"media",id:f.dataset.media,value:data.description}]);Object.assign(state,await service.site());}
   else if(f.id==="settings"){await service.values(settingsRows(data));Object.assign(state,await service.site());}
-  else return;await loadRoute();toast("Changes saved.");
- },e.submitter);
+  else return;dirty.clean(f);await loadRoute();toast("Changes saved.");
+ },e.submitter,{local:f.id==="checklist"});
 });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 window.addEventListener("popstate",()=>navigate(location.href,{pop:true}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("header details[open]").forEach(d=>d.open=false);});
-window.addEventListener("pageshow",e=>{if(e.persisted)loadRoute({reloadIdentity:true});});
-service.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoverySession=true;setTimeout(()=>navigate("/reset-password",{replace:true}),0);return;}if(["SIGNED_OUT","SIGNED_IN","USER_UPDATED"].includes(event)&&(session?.user.id||"")!==state.session){setTimeout(()=>{if((session?.user.id||"")!==state.session){Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountName:"",accountEmail:"",authState:"pending"});updateHeader();loadRoute({reloadIdentity:true});}},0);}});
+window.addEventListener("pageshow",e=>{if(e.persisted&&!dirty.has()&&!working)loadRoute({reloadIdentity:true});});
+$("#dialog").addEventListener("cancel",e=>{if(!allowDialogClose($("#dialog")))e.preventDefault();});
+service.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoverySession=true;setTimeout(()=>navigate("/reset-password",{replace:true}),0);return;}if(["SIGNED_OUT","SIGNED_IN","USER_UPDATED"].includes(event)&&(session?.user.id||"")!==state.session){setTimeout(()=>{if((session?.user.id||"")!==state.session){dirty.clear();if($("#dialog").open)$("#dialog").close();Object.assign(state,{session:"",users:new Map(),saved:[],applications:[],applicationRecords:[],recent:[],accountName:"",accountEmail:"",authState:"pending"});updateHeader();pageShell();loadRoute({reloadIdentity:true});}},0);}});
 try{document.documentElement.dataset.theme=localStorage.getItem("ak.theme")==="dark"?"dark":"light";}catch{}syncTheme();
 const authFailure=new URLSearchParams(location.hash.slice(1));if(authFailure.has("error_code")){history.replaceState(null,"","/login");page="login";params=new URLSearchParams();document.body.dataset.page=page;document.body.dataset.id="";}
 // Resolve the URL and paint the proper shell, even on a direct deep link.
 rewriteLinks(document);document.title=routeTitle(page)+" | AppliKado";if(page!=="index")pageShell();delete document.documentElement.dataset.deepLink;
 service.site().then(values=>{Object.assign(state,values);if(page==="index"&&$("#hero-intro"))syncHomepage($("#main"),state);}).catch(()=>{});
-installGlobalSearch({getRows:publicCatalog,getContext:()=>({member:active(),online:true}),navigate});
+installGlobalSearch({getRows:publicCatalog,getContext:()=>({member:active(),online:true}),navigate:href=>{if(working){toast("A request is in progress.","info");return;}navigate(href);}});
 await loadRoute();
 
+lastRoute=location.pathname+location.search+location.hash;
 if(authFailure.has("error_code"))$("#warning").textContent="That email sign-in link is no longer valid. Request a new link and use the latest email.";

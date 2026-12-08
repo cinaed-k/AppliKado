@@ -26,7 +26,7 @@ const words={
 // No platform-specific bundler or runtime CDN is required.
 await mkdir(new URL("online/",dist),{recursive:true});
 await mkdir(new URL("src/",dist),{recursive:true});
-for(const name of ["catalog","public","filter","info","admin","validation","router","uploads","account","enhancements","toolkit","polish","cms-tools"]){
+for(const name of ["catalog","public","filter","info","admin","validation","router","uploads","account","enhancements","toolkit","polish","cms-tools","reliability"]){
  let source=await readFile(new URL("src/"+name+".mjs",root),"utf8");
  for(const [before,after] of words[name]||[])source=source.replaceAll(before,after);
  await writeFile(new URL("src/"+name+".mjs",dist),source);

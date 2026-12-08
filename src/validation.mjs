@@ -10,7 +10,9 @@ export function validateForm(form){
 }
 export function authError(error){
  const message=error?.message||"The request failed. Please try again.";
- if(error?.code==="23505")return "You have already submitted an application for this opportunity.";
+ if(error?.code==="23505")return "You may have already submitted this record. Check your application history or reload before retrying.";
+ if(error?.code==="42501")return "You do not have permission for this action. Check your account and try again.";
+ if(/timed out|timeout|aborted/i.test(message))return "The request timed out. Check your connection and verify whether your changes were saved before retrying.";
  if(/signups not allowed|otp.*signup|user not found/i.test(message))return "No account was found for this email. Choose Create an account first, or check your email address.";
  if(/rate limit|too many requests|security purposes/i.test(message))return "Too many requests. Please wait before requesting another sign-in link.";
  if(/email.*(not authorized|not allowed|unauthorized)|not authorized.*email/i.test(message))return "Email delivery is restricted. Contact the site administrator to enable email delivery for your address.";
