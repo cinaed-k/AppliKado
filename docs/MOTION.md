@@ -17,3 +17,16 @@ Apply over 20.1. Replace `src/motion.mjs` and `src/styles.css` (or append the su
 Desktop entrance durations: text 1000 ms, photographs 1250 ms, section/card reveals 900 ms, chart bars 1150 ms. Compact screens use 680–850 ms. Stagger is capped at 525 ms on desktop. Backwards fill holds the starting frame during the delay; the previous `fill:none` could show content at its resting position and then jump back at the start. The observer starts near the viewport; items already scrolled past do not animate. Cards within each section have their own stagger. Added entrances for AppliMatch, the student dashboard and editorial KPI cards. Hover-only effects are longer and slightly more visible. Focus, reduced-motion, and background-tab safeguards remain. The site never depends on an animation completing to navigate or load data.
 
 Validation: 115 Node tests, offline build, 160 responsive home/about fixture checks plus 24 direct Chromium animation checks (delayed keyframes, timing, focus, reduced motion, charts). These are reconstructed-source and fixture checks, not a live Vercel benchmark; performance on the user's actual PC and online build remain unverified. No new dependencies or database migrations.
+
+## 20.3 — site-wide motion
+
+Apply over 20.2 (which requires 20.1's independent motion script integration). Replace `src/motion.mjs` and `src/styles.css`; if the stylesheet has local customizations, append only the 20.3 CSS addition. Upload the updated test and documentation optionally. No database, logo, asset, routing or build changes.
+
+- Explore, all five category pages and Saved: animate introductory copy, category tabs, result rows, official resources, and first split-detail content. The scroll containers themselves remain still.
+- Deadlines: reveal month headings, summary and deadline rows as they enter the viewport.
+- Opportunity details: stagger headings, photo, gallery and facts. A different standalone opportunity ID gets a new entrance.
+- Calendar: introduce heading, month and agenda; the date grid and controls remain stationary and interactive.
+- Dashboard, AppliMatch, applications, profile, onboarding, notifications, toolkit, organizations, FAQs, contact, policy, sign-in and recovery pages receive appropriate entrances. CMS charts remain animated; non-overview section headings also reveal. Do not animate editor forms or individual calendar cells.
+- Filter/search, selection, saving, pagination and calendar controls cancel motion in the affected region and suppress further entrances there for the current route. Maximum 12 simultaneous JS animations; excess targets display immediately. Reduced motion, focus cancellation, hidden-tab cleanup and no continuous effects remain.
+
+Validation: 117 Node tests and offline build passed. Chromium checked 17 actual template fixtures at 390px (dark) and 1440px (light), with reduced-motion toggling, no horizontal overflow detected, and cancellation/no replay after filter interaction (142 checks). Fixture deadlines were shifted to future dates to keep the test deterministic relative to the current catalog. No live Vercel, Supabase or physical-device performance verification was performed. Online dependency install/build remains unverified. Test the deployed site on your own PC before final submission.

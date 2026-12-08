@@ -1500,3 +1500,15 @@ html[data-theme="dark"] .connection-notice{background:#382b16;color:#ffe3a0;bord
 @media (prefers-reduced-motion:reduce){
   .match-card:hover .match-cover img,.dashboard-card:hover img,.button:hover .arrow,.secondary-button:hover .arrow,.match-card:hover .match-card-action .arrow{transform:none}
 }
+
+/* 20.3 — public and student workspace motion. Controls never wait for transitions. */
+@media (prefers-reduced-motion:no-preference){
+  .listing,.deadline-item,.agenda-item,.source-resource,.notifications-list > .account-panel,.account-list-row,.calendar-event,.directory-tabs a,.calendar-scope a,.calendar-controls a,.cms-sidebar a{transition:background-color .25s ease,border-color .25s ease,color .25s ease}
+  .listing .listthumb,.deadline-photo,.source-resource-photo{overflow:hidden}
+  .listing .listthumb img,.deadline-photo img,.source-resource-photo img{transition:transform .65s cubic-bezier(.22,.61,.36,1)}
+  .deadline-link .arrow,.account-list-row .arrow{transition:transform .3s cubic-bezier(.22,.61,.36,1)}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .listing:hover .listthumb img,.deadline-item:hover .deadline-photo img,.source-resource:hover .source-resource-photo img{transform:scale(1.045)}
+  .deadline-link:hover .arrow:not(.arrow--external),.account-list-row:hover .arrow:not(.arrow--external){transform:translateX(3px)}
+}
