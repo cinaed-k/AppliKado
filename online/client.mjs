@@ -62,7 +62,7 @@ function authPage(){
 }
 function formDialog(title,body){const d=$("#dialog");d.innerHTML='<h2 id="dialog-title">'+esc(title)+'</h2>'+body+'<form method="dialog"><button autofocus>Cancel</button></form>';rewriteLinks(d);if(!d.open)d.showModal();}
 let previousNav="";
-function syncTheme(){const dark=document.documentElement.dataset.theme==="dark";const label=dark?"Switch to light mode":"Switch to dark mode";document.querySelectorAll("[data-theme]").forEach(b=>{b.setAttribute("aria-label",label);b.title=label;});}
+function syncTheme(){const dark=document.documentElement.dataset.theme==="dark";const label=dark?"Switch to light mode":"Switch to dark mode";document.querySelectorAll("button.theme-toggle[data-theme]").forEach(b=>{b.setAttribute("aria-label",label);b.title=label;});}
 function updateHomeAccount(){const el=$("#home-account-action");const content=homeAccountAction(state);if(el&&el.dataset.content!==content){el.innerHTML=content;el.dataset.content=content;rewriteLinks(el);}}
 function updateHeader(){state.page=page;state.avatarUrl=service.avatarUrl(state.users.get(state.session)?.avatar_path);const nav=header(state);if(previousNav!==nav){const open=$("header details[open]")?.className;$("header").innerHTML=nav;rewriteLinks($("header"));previousNav=nav;if(open){const d=$("header details."+open.split(" ")[0]);if(d)d.open=true;}}syncTheme();updateHomeAccount();}
 function syncFilterControls(){
