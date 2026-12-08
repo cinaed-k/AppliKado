@@ -5,7 +5,7 @@ import { matchesListing } from "../src/filter.mjs";
 import { template, render, validate } from "../src/render.mjs";
 
 const rows = JSON.parse(
-  await readFile(new URL("../src/opportunities.json", import.meta.url), "utf8"),
+  await readFile(new URL("./fixtures/legacy-opportunities.json", import.meta.url), "utf8"),
 );
 test("all fixtures have complete records and unique stable IDs", () =>
   validate(rows));
@@ -27,7 +27,7 @@ test("cleared filters include every listing", () => {
   assert.ok(rows.every((row) => matchesListing(row, " ", "")));
 });
 test("exported directory and detail pages are readable before JavaScript", async () => {
-  const html = await render();
+  const html = template("explore", rows);
   for (const row of rows) {
     assert.ok(html.includes('data-id="' + row.id + '"'));
     const page = template("opportunity", rows, row.id);

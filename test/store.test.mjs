@@ -5,7 +5,7 @@ import { snapshot } from "../src/store.mjs";
 import { validate } from "../src/catalog.mjs";
 import { filtered } from "../src/public.mjs";
 const seed = JSON.parse(
-  await readFile(new URL("../src/opportunities.json", import.meta.url), "utf8"),
+  await readFile(new URL("./fixtures/legacy-opportunities.json", import.meta.url), "utf8"),
 );
 function storage(entries) {
   const map = new Map(

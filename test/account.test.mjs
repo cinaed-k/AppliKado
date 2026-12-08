@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {dashboard,profilePage,recommendations,applicationsPage,dashboardStats} from '../src/account.mjs';
 import {parseRoute} from '../src/router.mjs';
 import {editorForm,cms} from '../src/admin.mjs';
-const seed=JSON.parse(readFileSync(new URL('../src/opportunities.json',import.meta.url),'utf8'));
+const seed=JSON.parse(readFileSync(new URL('./fixtures/legacy-opportunities.json',import.meta.url),'utf8'));
 const rows=seed.slice(0,4).map((r,i)=>({...r,deadline:`2099-01-0${i+1}`,status:'published'}));
 const user={id:'uid',name:'Test Student',role:'student',active:true,interests:[rows[1].category]};
 const base={online:true,users:new Map([['uid',user]]),session:'uid',rows,saved:[rows[0].id],applications:[],applicationRecords:[],recent:[rows[2].id]};

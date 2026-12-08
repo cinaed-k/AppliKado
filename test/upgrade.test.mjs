@@ -5,7 +5,7 @@ import {header,home,directory,directoryRows,guestGate,results} from '../src/publ
 import {defaults,media} from '../src/catalog.mjs';
 import {snapshot} from '../src/store.mjs';
 import {safeNext,authError,validateForm} from '../src/validation.mjs';
-const rows=JSON.parse(await readFile(new URL('../src/opportunities.json',import.meta.url),'utf8'));
+const rows=JSON.parse(await readFile(new URL('./fixtures/legacy-opportunities.json',import.meta.url),'utf8'));
 const guest={rows,settings:defaults,media,users:new Map(),session:'',saved:[rows[0].id]};
 test('guest navigation and direct saved page never reveal a saved list',()=>{
  assert.doesNotMatch(header(guest),/class="savedlink"/);

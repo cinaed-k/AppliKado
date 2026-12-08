@@ -38,7 +38,7 @@ export function connect(url,key) {
    if(page==="saved")q=q.in("id",auth.saved);
    return q;
   };
-  const rows=page==="index"?checked(await query().gte("deadline",new Date(Date.now()+8*3600000).toISOString().slice(0,10)).limit(3)):await pages(query);
+  const rows=page==="index"?checked(await query().gte("deadline",new Date(Date.now()+8*3600000).toISOString().slice(0,10)).limit(30)):await pages(query);
   validate(rows);return rows;
  }
  async function site(){

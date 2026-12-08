@@ -64,7 +64,7 @@ export function snapshot(seed, storage) {
     }
   } catch {
     state.warning =
-      "Browser storage is unavailable. The sample directory is still available.";
+      "Browser storage is unavailable. The bundled directory is still available.";
   }
   state.rows = [...rows.values()];
   if (!state.users.get(state.session)?.active) state.session = "";

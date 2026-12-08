@@ -64,3 +64,9 @@ Saved navigation appears on session restoration, independent of profile/bookmark
 
 ## Phase 18 — Production readiness
 Implemented atomic profile RPC (migration 007), bounded Supabase fetch/route reads, connectivity feedback, in-memory dirty-form protection, same-form submission retry IDs and GitHub quality workflow. Added source-level regression tests and a read-only schema audit. Live database permissions, SMTP, Vercel online build and real-device acceptance remain to be verified; see `docs/PRODUCTION-READINESS.md`.
+
+## Phase 19 — Content finalization (2026-12-08)
+- Eight official-source dated opportunities and eleven program resources.
+- Actual attributed QCU/Benilde/San Juan location photos via licensed remote thumbnails, local fallbacks.
+- Non-destructive catalog migration 008, direct organizer links, practice application distinction.
+- Live acceptance and external image delivery pending. See `docs/CONTENT-FINALIZATION.md`.

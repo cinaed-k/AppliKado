@@ -5,7 +5,7 @@ import {validImagePaths,configureMediaOrigin,listingPhoto,listingAlt,listingGall
 import {validateFiles} from '../src/uploads.mjs';
 import {editorForm,cms} from '../src/admin.mjs';
 import {detail,results,home} from '../src/public.mjs';
-const rows=JSON.parse(readFileSync(new URL('../src/opportunities.json',import.meta.url),'utf8'));
+const rows=JSON.parse(readFileSync(new URL('./fixtures/legacy-opportunities.json',import.meta.url),'utf8'));
 const cover='12345678-1234-1234-1234-123456789abc.webp',extra='12345678-1234-1234-1234-123456789abd.webp';
 const r={...rows[0],image_paths:[cover,extra],image_alt:'An illustrative photo'};
 const state={online:true,rows:[r],saved:[],session:'e',users:new Map([['e',{name:'Editor',role:'editor',active:true}]]),media:{},settings:{intro:'Discover'},submissions:[]};

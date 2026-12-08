@@ -17,7 +17,7 @@ for(const dir of ["fonts","media"])await cp(new URL("src/"+dir,root),new URL(dir
 await cp(new URL("src/styles.css",root),new URL("styles.css",dist));
 // Transform the original presentation for the live bundle without changing offline files.
 const words={
- "public":[['"Demo login"','"Sign in"'],['Your shortlist stays in this browser.','Your shortlist follows your account.'],['Fictional opportunity · Practice applications stay in this browser.','Fictional opportunity · Practice applications go to the editorial team.'],['Demo deadline passed','Deadline passed']],
+ "public":[['"Demo login"','"Sign in"'],['Your shortlist stays in this browser.','Your shortlist follows your account.']],
  "catalog":[['id.startsWith("local-")','true']],
  "info":[['Changes are stored on this device.','The editorial team manages the shared directory.']],
  "admin":[['Browser-local CMS','AppliKado CMS'],['Demo editor · Changes affect this browser only.','Published updates are shared with visitors.'],['Demo users','Accounts'],['Demo user management','Account management'],['The built-in editor stays available for the classroom walkthrough.','Manage student and editor access.'],['Current or built-in editor','Current editor'],['Update persona','Update account'],['Demo role','Account role']]

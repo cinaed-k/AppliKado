@@ -1,4 +1,4 @@
-import {categories,esc,publicListing,emptyArt} from './catalog.mjs';
+import {categories,esc,publicListing,emptyArt,sourceResources} from './catalog.mjs';
 const pages=[['Explore opportunities','/explore','scholarships internships competitions courses'],['Upcoming deadlines','/deadlines','dates due applications'],['Opportunity calendar','/calendar','dates schedule'],['Student resources','/resources','resume résumé interview application checklist documents'],['Organizations','/organizations','organizers companies'],['About AppliKado','/about','QCU team'],['FAQs','/faq','help questions'],['Contact','/contact','feedback support'],['Home','/','landing']];
 const memberPages=[['My dashboard','/dashboard','student account'],['Saved opportunities','/saved','bookmarks shortlist'],['My applications','/applications','practice submissions history'],['My profile','/profile','preferences settings'],['AppliMatch','/match','recommendations'],['Notifications','/notifications','reminders'],['Application toolkit','/toolkit','resume checklist']];
 const norm=v=>String(v??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -9,7 +9,8 @@ export function searchItems(rows,query,{member=false,online=false}={}){
  const published=rows.filter(r=>publicListing(r));
  const listings=published.map(r=>({title:r.title,href:'/opportunity?id='+encodeURIComponent(r.id),detail:r.category+' · '+r.organization,keywords:[r.summary,r.location,...(r.tags||[])].join(' ')}));
  const orgs=[...new Set(published.map(r=>r.organization).filter(Boolean))].map(title=>({title,href:'/organizations?name='+encodeURIComponent(title),detail:'Organization',keywords:'organizer'}));
- return [...nav,...listings,...orgs].map(item=>{const title=norm(item.title),detail=norm(item.detail),keywords=norm(item.keywords);if(!terms.every(t=>[title,detail,keywords].some(v=>v.includes(t))))return null;return {...item,score:terms.reduce((n,t)=>n+(title.includes(t)?8:detail.includes(t)?4:1),0)};}).filter(Boolean).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)).slice(0,12);
+ const resources=sourceResources.map(r=>({title:r.title,href:"/"+r.category+"#official-resources",detail:"Official resource · "+r.org,keywords:r.description}));
+ return [...nav,...listings,...orgs,...resources].map(item=>{const title=norm(item.title),detail=norm(item.detail),keywords=norm(item.keywords);if(!terms.every(t=>[title,detail,keywords].some(v=>v.includes(t))))return null;return {...item,score:terms.reduce((n,t)=>n+(title.includes(t)?8:detail.includes(t)?4:1),0)};}).filter(Boolean).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)).slice(0,12);
 }
 // Separate native dialog: does not reuse or overwrite authentication/editor dialogs.
 export function installGlobalSearch({getRows,getContext,navigate}){

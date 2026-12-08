@@ -5,7 +5,7 @@ import {toolkitPage,calendarFile,downloadText,listingCsv,checklistKey,resumeHtml
 import {matchingPage,notificationsPage,calendar,organizationPage,policyPage,formattedText} from "../src/enhancements.mjs";
 import {dashboard,dashboardStats,dashboardRecommendations,dashboardDeadlines,dashboardRecent,applicationList,applicationsPage,profilePage} from "../src/account.mjs";
 import {connect} from "./backend.mjs";
-import {esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl} from "../src/catalog.mjs";
+import {esc,btn,sectionTitle,categories,closed,defaults,media,option,officialUrl,resourceLinks} from "../src/catalog.mjs";
 import {home,homeFeatured,homeAccountAction,header,directory,detail,filtered,resultBody,directoryRows,guestGate,loadingResults} from "../src/public.mjs";
 import {info,field,area} from "../src/info.mjs";
 import {cms} from "../src/admin.mjs";
@@ -87,9 +87,10 @@ function directoryShell(){
  if(!$("#filters")){$("#main").innerHTML=directory(page,state,filters);const panel=$("#filters details");if(panel)panel.open=!matchMedia("(max-width:650px)").matches;}
  else{
   const cat=categories.find(c=>c[0]===page);$(".directory-page h1").textContent=cat?.[1]||(page==="saved"?"Saved opportunities":"Explore opportunities");
-  $(".directory-page .description").textContent=cat?.[3]||(page==="saved"?"Your personal shortlist, all in one place.":"Find programs by interest, location or field. All sample listings are fictional.");
+  $(".directory-page .description").textContent=cat?.[3]||(page==="saved"?"Your personal shortlist, all in one place.":"Find programs by interest, location or field. Review the official source and current eligibility before applying.");
   document.querySelectorAll(".directory-tabs a").forEach(a=>{if(parseRoute(a.href,location.href)?.page===page)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
  }
+ const resources=$("#directory-resource-links");if(resources&&resources.dataset.page!==page){resources.dataset.page=page;resources.innerHTML=categories.some(c=>c[0]===page)?resourceLinks(page):page==='explore'?'<p class="source-directory-note">Looking for ongoing programs or courses without a published deadline? <a href="/resources#official-resources">Browse official resources</a>.</p>':'';}
  syncFilterControls();
  if(state.loading){$("#output").setAttribute("aria-busy","true");$("#output").innerHTML=loadingResults();}else output();
 }
@@ -218,7 +219,8 @@ function navigate(href,{replace=false,pop=false}={}){
  document.querySelectorAll("header details[open]").forEach(d=>d.open=false);
  const cached=publicDir(page)&&catalogCache&&Date.now()-catalogCache.at<60000?catalogCache.rows:null;state.loading=!cached;state.rows=cached||[];updateHeader();
  if(!keepDirectory){pageShell();if(!pop)window.scrollTo(0,0);}else directoryShell();
- loadRoute();
+ const task=loadRoute();
+ if(location.hash==="#official-resources")task.finally(()=>{if(location.hash==="#official-resources")document.getElementById("official-resources")?.scrollIntoView({block:"start"});}).catch(()=>{});
 }
 function update(f){
  const data=new FormData(f);for(const k of filterKeys)filters[k]=String(data.get(k)||"");
@@ -267,7 +269,7 @@ document.addEventListener("click",e=>{
   if(!await membership(d.save?"Saving opportunities":d.apply?"Applying for opportunities":"This action"))return;
   if(d.report){const r=state.rows.find(r=>r.id===d.report);if(!r)return;formDialog("Report inaccurate listing",`<form id="report" class="stack" data-id="${esc(r.id)}"><label>Reason<textarea name="message" required maxlength="1800"></textarea></label><button class="button">Send report</button></form>`);return;}
   if(d.save){const enabled=!state.saved.includes(d.save);await service.save(d.save,state.session,enabled);state.saved=enabled?[...new Set([...state.saved,d.save])]:state.saved.filter(id=>id!==d.save);updateSaveButtons(d.save);toast(enabled?"Saved to your account.":"Removed from saved opportunities.");return;}
-  if(d.apply){const r=state.rows.find(r=>r.id===d.apply);if(!r||closed(r.deadline))throw Error("This opportunity has closed.");if(state.applications.includes(r.id))throw Error("You have already applied for this opportunity.");formDialog("Practice application",'<p>'+esc(r.title)+' · Your response goes to the editorial team.</p><form class="stack" id="apply" data-id="'+esc(r.id)+'">'+field("Display name","name",state.users.get(state.session).name)+'<label>Why would you like to join?<textarea name="message" required minlength="10" maxlength="1800" rows="5" placeholder="Tell us about your interest in this opportunity."></textarea></label><button class="button">Submit application</button></form>');return;}
+  if(d.apply){const r=state.rows.find(r=>r.id===d.apply);if(!r||closed(r.deadline))throw Error("This opportunity has closed.");if(state.applications.includes(r.id))throw Error("You have already applied for this opportunity.");formDialog("Practice application",'<p>'+esc(r.title)+' · This is a practice submission to the AppliKado editorial team, not an application to the organizer. Do not include confidential documents.</p><form class="stack" id="apply" data-id="'+esc(r.id)+'">'+field("Display name","name",state.users.get(state.session).name)+'<label>Why would you like to join?<textarea name="message" required minlength="10" maxlength="1800" rows="5" placeholder="Tell us about your interest in this opportunity."></textarea></label><button class="button">Submit application</button></form>');return;}
   if(state.users.get(state.session)?.role!=="editor")throw Error("Editor access required.");
   if(d.requestReview||d.approve||d.requestChanges){const id=d.requestReview||d.approve||d.requestChanges;const r=state.rows.find(r=>r.id===id&&!r.trashed_at&&r.status==="draft");if(!r)throw Error("Draft unavailable.");if(!d.requestReview&&!state.users.get(state.session)?.is_admin)throw Error("Administrator access required.");const review_state=d.requestReview?"requested":d.approve?"approved":"changes_requested";const {revision,created_at,...record}=r;await service.listing({...record,review_state},id,revision);invalidateCatalog();await loadRoute();toast("Editorial review updated.");return;}
   if(d.toggle){const r=state.rows.find(r=>r.id===d.toggle);const {revision,created_at,...record}=r;record.status=r.status==="draft"?"published":"draft";if(record.status==="published")record.publish_at=null;await service.listing(record,r.id,revision);invalidateCatalog();await loadRoute();toast("Publication updated.");}

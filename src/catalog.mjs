@@ -159,10 +159,42 @@ export function uploadedPhoto(path, alt, fallback, eager=false) {
  const src=mediaOrigin+"/storage/v1/object/public/"+MEDIA_BUCKET+"/"+path;
  return `<img src="${esc(src)}" alt="${esc(alt)}" data-photo-fallback="media/${Object.hasOwn(media,fallback)?fallback:"campus"}.webp" loading="${eager?"eager":"lazy"}" decoding="async">`;
 }
-export function listingPhoto(r, alt="", eager=false) {
- return r.image_paths?.length ? uploadedPhoto(r.image_paths[0],alt,r.image,eager) : photo(r.image,alt,eager);
+// Source photographs are an explicit allowlist; never render editor-supplied remote image URLs.
+const campusImages={
+ qcu:{url:"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Novaliches_Quezon_City_District_Metro_Manila_17.jpg/960px-Novaliches_Quezon_City_District_Metro_Manila_17.jpg",page:"https://commons.wikimedia.org/wiki/File:Novaliches_Quezon_City_District_Metro_Manila_17.jpg",author:"Gdfrdymldo1999",alt:"Quezon City University campus, April 2023"},
+ benilde:{url:"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/De_La_Salle_-_College_of_Saint_Benilde%2C_Malate%2C_Manila%2C_Nov_2026.jpg/960px-De_La_Salle_-_College_of_Saint_Benilde%2C_Malate%2C_Manila%2C_Nov_2026.jpg",page:"https://commons.wikimedia.org/wiki/File:De_La_Salle_-_College_of_Saint_Benilde,_Malate,_Manila,_Nov_2026.jpg",author:"Ralff Nestor Nacor",alt:"De La Salle–College of Saint Benilde campus facade, November 2026"},
+ sanjuan:{url:"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/San_Juan_City_Hall%2C_Metro_Manila%2C_Oct_2026.jpg/960px-San_Juan_City_Hall%2C_Metro_Manila%2C_Oct_2026.jpg",page:"https://commons.wikimedia.org/wiki/File:San_Juan_City_Hall,_Metro_Manila,_Oct_2026.jpg",author:"Ralff Nestor Nacor",alt:"San Juan City Government Center, October 2026"}
+};
+export function campusPhoto(key,eager=false,decorative=false){
+ const a=campusImages[key];if(!a)return photo("campus","",eager);
+ return `<img src="${esc(a.url)}" alt="${decorative?'':esc(a.alt)}" referrerpolicy="no-referrer" loading="${eager?'eager':'lazy'}" decoding="async" onerror="this.onerror=null;this.src='/media/campus.webp';this.alt=this.alt?'Illustrative student photograph':''">`;
 }
-export function listingAlt(r, descriptions=media) { return r.image_paths?.length ? (r.image_alt || "Cover image for "+r.title) : (descriptions[r.image] || media[r.image]); }
+export function campusCredit(key){const a=campusImages[key];return a?`<p class="photo-credit">Location photograph: <a href="${esc(a.page)}" target="_blank" rel="noopener noreferrer">${esc(a.author)} / Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Local illustrative photograph if unavailable.</p>`:'';}
+const benildeIds=new Set(['real-benilde-honors-2027','real-benilde-hope-2027']);
+export function listingCampus(r){if(r.image_paths?.length)return ''; if(r.id==='real-san-juan-ai-2026'&&r.organization==='City Government of San Juan')return 'sanjuan';return benildeIds.has(r.id)&&r.organization==='De La Salle–College of Saint Benilde'?'benilde':'';}
+export function sourceStatus(r){return officialUrl(r.source_url)?(r.source_checked_at?'Source reviewed':'Source provided · not reviewed'):'No official source provided';}
+export const sourceResources=[
+ {category:'scholarships',title:'Quezon City Scholarship Program',org:'Quezon City Youth Development Office',description:'Check eligibility and application announcements for QC residents.',url:'https://quezoncity.gov.ph/program/qc-scholarship-program/',image:'campus'},
+ {category:'scholarships',title:'QC Scholars’ Guide',org:'Quezon City Government',description:'Read the city’s official requirements and application steps.',url:'https://quezoncity.gov.ph/qcitizen-guides/qc-scholars-guide/',image:'notebook'},
+ {category:'scholarships',title:'UniFAST student financial assistance',org:'Commission on Higher Education',description:'Explore government-supported tertiary education aid; ask your school about current eligibility and schedules.',url:'https://legacy.ched.gov.ph/unifast/',image:'studio'},
+ {category:'scholarships',title:'CHED Merit Scholarship Program',org:'Commission on Higher Education',description:'Review the scholarship scheme and watch for the next published application window.',url:'https://legacy.ched.gov.ph/merit-scholarship/',image:'notebook'},
+ {category:'scholarships',title:'DOST-SEI undergraduate scholarships',org:'DOST–Science Education Institute',description:'Read the 2027 cycle announcement. Its application window has closed; monitor the agency for future calls.',url:'https://region7.dost.gov.ph/dost-sei-calls-on-aspiring-scholars-to-apply-for-2027-undergraduate-scholarships/',image:'circuits'},
+ {category:'internships',title:'PEMSEA career announcements',org:'PEMSEA',description:'Browse official vacancy notices and check each role’s eligibility and current deadline.',url:'https://pemsea.org/careers',image:'mangrove'},
+ {category:'courses',title:'TESDA Online Program',org:'TESDA',description:'Free online skills training. Check the course catalog and enrollment instructions; certification requirements vary.',url:'https://e-tesda.gov.ph/',image:'workshop'},
+ {category:'courses',title:'UP Open University MODeL',org:'UP Open University',description:'Explore free open online courses and their current enrollment periods.',url:'https://model.upou.edu.ph/',image:'studio'},
+ {category:'courses',title:'HP LIFE training through TESDA',org:'TESDA / UNESCO-UNEVOC / HP Foundation',description:'Learn about the available digital, entrepreneurship and AI training through the TESDA partnership.',url:'https://www.tesda.gov.ph/Media/NewsDetail/20472',image:'circuits'},
+ {category:'events',title:'CineMilenia launch and orientation',org:'DOST-STII and Business Unusual Media Solutions',description:'December 11, 2026 launch at NCCA; check the announcement for RSVP and online orientation. Registration cutoff is not stated.',url:'https://pia.gov.ph/press-release/dost-stii-invites-students-to-join-and-attend-the-launch-of-cinemilenia-a-film-festival-on-ai-truth-and-identity/',image:'swatches'},
+ {category:'competitions',title:'PhilSA student space challenges',org:'Philippine Space Agency',description:'Follow official announcements for future space and robotics competition cycles; previous calls may already be closed.',url:'https://philsa.gov.ph/news/7th-kibo-robot-programming-challenge/',image:'circuits'}
+];
+export function resourceLinks(category=''){
+ const rows=sourceResources.filter(r=>!category||r.category===category);
+ if(!rows.length)return '';
+ return `<section id="official-resources" class="source-resources" aria-label="Official opportunity resources"><div class="sectionhead"><div><p class="eyebrow">Direct from the source</p><h2>Official programs & resources</h2><p>Reviewed December 8, 2026. Check current enrollment, availability and application dates on the provider’s website. These links are not dated listings.</p></div></div><div class="source-resource-grid">${rows.map(r=>`<article class="source-resource"><div class="source-resource-photo">${photo(r.image,'')}</div><div><small>${esc(r.org)}</small><h3>${esc(r.title)}</h3><p>${esc(r.description)}</p><a class="textlink" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Visit official source <span class="arrow arrow--external" aria-hidden="true"></span></a></div></article>`).join('')}</div></section>`;
+}
+export function listingPhoto(r, alt="", eager=false) {
+ return r.image_paths?.length ? uploadedPhoto(r.image_paths[0],alt,r.image,eager) : listingCampus(r) ? campusPhoto(listingCampus(r),eager,!alt) : photo(r.image,alt,eager);
+}
+export function listingAlt(r, descriptions=media) { return r.image_paths?.length ? (r.image_alt || "Cover image for "+r.title) : listingCampus(r) ? campusImages[listingCampus(r)].alt : (descriptions[r.image] || media[r.image]); }
 export function listingGallery(r) {
  const rest=(r.image_paths||[]).slice(1);
  return rest.length ? `<section class="listing-gallery" aria-label="More opportunity images"><div>${rest.map((path,i)=>`<button class="image-zoom" type="button" aria-label="Enlarge image ${i+1}">${uploadedPhoto(path,r.title+" — additional image "+(i+1),r.image)}</button>`).join("")}</div></section>` : "";
