@@ -55,8 +55,6 @@ export function connect(url,key) {
   if(!changed.length)throw Error("Another editor changed this listing. Reload before saving.");
  }
  return {identity,catalog,site,editorial,listing,auth:db.auth,
-  async exportAccount(){return checked(await db.rpc("ak_export_my_data"));},
-  async deleteAccount(password,confirmation){const {data,error}=await db.functions.invoke("delete-account",{body:{password,confirmation}});if(error){let message="Could not complete account deletion. Check your account or contact the project team.";try{const body=await error.context?.json();if(typeof body?.message==="string")message=body.message;}catch{}throw Error(message);}if(data?.ok!==true)throw Error("Deletion was not confirmed. Check your account before retrying.");},
   async pushRegister(sub){checked(await db.rpc('ak_push_register',{p_endpoint:sub.endpoint,p_p256dh:sub.keys?.p256dh,p_auth:sub.keys?.auth}));},
   async pushRemove(endpoint){checked(await db.rpc('ak_push_remove',{p_endpoint:endpoint}));},
   async pushRemoveAll(){checked(await db.rpc('ak_push_remove_all'));},

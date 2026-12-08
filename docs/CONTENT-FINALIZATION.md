@@ -1,0 +1,22 @@
+# Phase 19 — Source-linked content (8 December 2026)
+
+## Deploy
+1. Back up the existing database using your usual Supabase backup procedure, and export content from the CMS. Apply migrations 001–007 first.
+2. Review and run `supabase/migrations/202612080008_real_content.sql` in the existing project SQL editor. It inserts eight real dated records with unique `real-` IDs and moves **only unchanged**, unsourced published seed records to draft. No DELETE, no truncation, no changes to account or submission tables. Any edited/linked/uploaded/scheduled/approved legacy records are left alone. Saved links to archived draft listings may disappear from the public shortlist, but their database records and submission history remain. Review any remaining unsourced entries in the CMS; do not misrepresent fictional opportunities as real. On repeated runs, existing real IDs are not overwritten.
+3. Upload the changed files to GitHub and deploy. `supabase/seed.sql` has also been updated for future clean setups; do not rerun older seeds on the live database.
+4. Confirm that Explore displays the real records, open a source link, inspect a category’s official program links, test a closed listing, check an existing student account and confirm practice submissions are still marked as practice. Test image fallback on a network that blocks Wikimedia.
+
+## Source review (2026-12-08)
+- Benilde Honors Scholarship and Benildean Hope Grant: [schedule](https://helpdesk.benilde.edu.ph/hc/en-us/articles/61028792416153-Scholarship-Application-Schedule), [Honors eligibility](https://helpdesk.benilde.edu.ph/hc/en-us/articles/61029458440857-Honors-Scholarship), [grant application guidance](https://helpdesk.benilde.edu.ph/hc/en-us/articles/61028787831193-Apply-for-Scholarships-and-Grants). Regular deadline January 20, 2027.
+- [ICRC BI and Automation Intern](https://www.icrc.org/en/work-with-us/jobs-opportunity/bi-and-automation-intern), December 31, 2026.
+- [PEMSEA careers](https://pemsea.org/careers), database, creative communications, and knowledge/evidence/youth engagement internships; December 15, 2026. Some roles are graduate-level; not every student is eligible.
+- [CineMilenia](https://pia.gov.ph/press-release/dost-stii-invites-students-to-join-and-attend-the-launch-of-cinemilenia-a-film-festival-on-ai-truth-and-identity/), April 2, 2027 film submission date; launch December 11, 2026 (no published RSVP cutoff, so launch is a resource, not a calendar deadline).
+- [San Juan AI training](https://www.sanjuancity.gov.ph/Makabagong_SJ_Selected_Announcement/2482/free-tesda-accredited-ai-training), December 28, 2026; first come, first served, residency and age restrictions apply.
+
+Official resources in `src/catalog.mjs` link to TESDA, UPOU, CHED, UniFAST, QCYDO and other official program pages; rolling enrollment, expired calls and unconfirmed registration windows are not assigned fabricated deadline dates. The date-based application system does not guarantee availability until midnight; verify organizer cutoff and capacity. Source status describes the presence of a reviewed link, not accreditation, endorsement, real-time availability or eligibility. Review regularly through the CMS.
+
+## Photographs
+Three source-specific photographs are referenced by a hardcoded URL allowlist: QCU, Benilde and San Juan City Hall. Credits and license links appear on Resources and in the corresponding detail/About views. No claim that the San Juan government center is the training venue. Wikimedia thumbnails are resized by the host and cropped by CSS; no modifications to original files. The images are CC BY-SA 4.0. The source hosts could not be downloaded into this environment; the application references their actual hosted thumbnails and falls back to an existing licensed local student photograph if blocked. Other listings use the existing Pexels photos as explicitly illustrative media. Organizer announcement pages retain their original posters and photos; no unlicensed poster copying. No new fabricated group member names or photographs. Supply an actual group photo with permission to replace the QCU image later.
+
+## Limits
+This is a manually curated starting catalog, not an automatically synchronized feed. External image delivery and organizer availability may change. Live Supabase migration and Vercel build must be verified by the project owner. Actual applications go to the official organizer; the internal application system remains a classroom practice workflow.

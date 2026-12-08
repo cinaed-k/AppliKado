@@ -1,6 +1,6 @@
 // No persistent drafts or credentials. No automatic write retries.
 export const REQUEST_TIMEOUT=20000;
-export const trackedForm='form:is(#edit,#settings,#profile-settings,#avatar-settings,#contact,#apply,#report,#resume-worksheet,#checklist,#email,#recovery,#reset-password,#delete-account,[data-track],[data-media],[data-review],[data-user])';
+export const trackedForm='form:is(#edit,#settings,#profile-settings,#avatar-settings,#contact,#apply,#report,#resume-worksheet,#checklist,#email,#recovery,#reset-password,[data-track],[data-media],[data-review],[data-user])';
 export function boundedFetch(fetcher=globalThis.fetch,ms=REQUEST_TIMEOUT){
  return async(input,init={})=>{
   const original=init.signal||(typeof Request!=='undefined'&&input instanceof Request?input.signal:null);
