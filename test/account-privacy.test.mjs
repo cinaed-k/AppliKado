@@ -5,6 +5,7 @@ import {stripTypeScriptTypes} from 'node:module';
 import {accountManagement,accountDeletionForm} from '../src/account.mjs';
 import {policyPage} from '../src/enhancements.mjs';
 const sql=readFileSync(new URL('../supabase/migrations/202612080011_account_privacy.sql',import.meta.url),'utf8');
+const privateAvatars=readFileSync(new URL('../supabase/migrations/202612090012_private_avatars_and_hope_grant.sql',import.meta.url),'utf8');
 test('account privacy controls require password and exact confirmation; protect editors',()=>{
  assert.match(accountManagement({role:'student'}),/data-export-account/);
  assert.match(accountManagement({role:'student'}),/data-delete-account/);
@@ -13,6 +14,10 @@ test('account privacy controls require password and exact confirmation; protect 
  assert.match(accountManagement({role:'student',deletion_pending:true}),/Retry account deletion/);
  assert.match(accountDeletionForm(),/type="password"/);assert.match(accountDeletionForm(),/pattern="DELETE"/);
  assert.match(policyPage('privacy'),/JSON export/);
+ assert.match(policyPage('privacy'),/temporary links that expire after one hour/);
+ assert.match(privateAvatars,/update storage\.buckets set public=false where id='ak-avatars'/i);
+ assert.match(privateAvatars,/create policy ak_avatar_read on storage\.objects for select to authenticated using/i);
+ assert.match(privateAvatars,/bucket_id='ak-avatars'[\s\S]*active_account\(\)[\s\S]*auth\.uid\(\)/i);
  assert.match(policyPage('privacy'),/photographs are bundled locally/);
  assert.doesNotMatch(policyPage('privacy'),/photographs load from Wikimedia Commons/);
  assert.match(accountDeletionForm(),/id="dialog-description"/);

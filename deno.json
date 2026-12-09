@@ -1,0 +1,10 @@
+{
+  "nodeModulesDir": "none",
+  "lock": {
+    "frozen": true
+  },
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "dom.asynciterable", "deno.ns"],
+    "types": []
+  }
+}

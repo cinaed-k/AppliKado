@@ -1,6 +1,6 @@
 import {homeSettings} from "./cms-tools.mjs";
 import {
-  categories, publicListing, officialUrl, sourceStatus, resourceLinks, campusCredit, listingCampus, heroPhoto, heroCredit, listingRightsCredit,
+  categories, publicListing, officialUrl, sourceStatus, sourceReviewLabel, resourceLinks, campusCredit, listingCampus, heroPhoto, heroCredit, listingRightsCredit,
   photo, listingPhoto, listingAlt, listingGallery,
   brand,
   bookmark,
@@ -41,7 +41,7 @@ export const footer = `<div class="wrap foot"><div>${brand}<p>Built by QCU compu
 const saveButton = (r, s) =>
   `<button class="save" data-save="${esc(r.id)}" aria-pressed="${(Boolean(s.session) && s.saved.includes(r.id))}" aria-label="${(Boolean(s.session) && s.saved.includes(r.id)) ? "Unsave" : "Save"} ${esc(r.title)}">${bookmark}</button>`;
 function feature(r, s) {
-  return `<article class="feature"><a href="${url(r.id)}" tabindex="-1" aria-hidden="true">${listingPhoto(r, "")}</a><div class="feature-info"><div class="label">${esc(r.category)}</div><h3><a class="listing-link" href="${url(r.id)}">${esc(r.title)}</a></h3><p>${esc(r.location)} · ${esc(r.format)}</p><small class="listing-source-status">${esc(sourceStatus(r))}</small></div></article>`;
+  return `<article class="feature"><a href="${url(r.id)}" tabindex="-1" aria-hidden="true">${listingPhoto(r, "")}</a><div class="feature-info"><div class="label">${esc(r.category)}</div><h3><a class="listing-link" href="${url(r.id)}">${esc(r.title)}</a></h3><p>${esc(r.location)} · ${esc(r.format)}</p><small class="listing-source-status">${esc(sourceReviewLabel(r))}</small></div></article>`;
 }
 export const loadingResults = (label = "Loading opportunities…") => `<div class="results-loading" role="status"><p>${esc(label)}</p>${[1,2,3].map(()=>'<div class="skeleton-row"><span></span><div><i></i><i></i><i></i></div></div>').join("")}</div>`;
 export function homeFeatured(s) {
@@ -71,7 +71,7 @@ export function results(rows, s) {
   return rows
     .map(
       (r) =>
-        `<article class="listing" data-id="${esc(r.id)}"><div class="listthumb">${listingPhoto(r, "")}</div><div><p class="label">${esc(r.category)} · ${esc(r.organization)}</p><h2><a class="listing-link" href="${url(r.id)}">${esc(r.title)}</a></h2><p>${esc(r.summary)}</p><small>${esc(r.location)} · ${esc(r.format)}</small><small class="listing-source-status">${esc(sourceStatus(r))}</small></div><div class="end"><small>${closed(r.deadline) ? "Closed" : "Deadline"}<br><strong>${prettyDate(r.deadline)}</strong></small>${saveButton(r, s)}</div></article>`,
+        `<article class="listing" data-id="${esc(r.id)}"><div class="listthumb">${listingPhoto(r, "")}</div><div><p class="label">${esc(r.category)} · ${esc(r.organization)}</p><h2><a class="listing-link" href="${url(r.id)}">${esc(r.title)}</a></h2><p>${esc(r.summary)}</p><small>${esc(r.location)} · ${esc(r.format)}</small><small class="listing-source-status">${esc(sourceReviewLabel(r))}</small></div><div class="end"><small>${closed(r.deadline) ? "Closed" : "Deadline"}<br><strong>${prettyDate(r.deadline)}</strong></small>${saveButton(r, s)}</div></article>`,
     )
     .join("");
 }

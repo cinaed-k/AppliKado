@@ -175,6 +175,7 @@ export function heroCredit(key){return key==='campus'?campusCredit('qcu'):'';}
 const benildeIds=new Set(['real-benilde-honors-2027','real-benilde-hope-2027']);
 export function listingCampus(r){if(r.image_paths?.length)return ''; if(r.id==='real-san-juan-ai-2026'&&r.organization==='City Government of San Juan')return 'sanjuan';return benildeIds.has(r.id)&&r.organization==='De La Salle–College of Saint Benilde'?'benilde':'';}
 export function sourceStatus(r){return officialUrl(r.source_url)?(r.source_checked_at?'Source reviewed':'Source provided · not reviewed'):'No official source provided';}
+export function sourceReviewLabel(r){if(!officialUrl(r.source_url)||!r.source_checked_at)return sourceStatus(r);const checkedAt=new Date(r.source_checked_at);if(!Number.isFinite(checkedAt.getTime()))return 'Source review date unavailable';return 'Source reviewed: '+checkedAt.toLocaleDateString('en-PH',{timeZone:'Asia/Manila',year:'numeric',month:'short',day:'numeric'});}
 export const sourceResources=[
  {category:'scholarships',title:'Quezon City Scholarship Program',org:'Quezon City Youth Development Office',description:'Check eligibility and application announcements for QC residents.',url:'https://quezoncity.gov.ph/program/qc-scholarship-program/',image:'campus'},
  {category:'scholarships',title:'QC Scholars’ Guide',org:'Quezon City Government',description:'Read the city’s official requirements and application steps.',url:'https://quezoncity.gov.ph/qcitizen-guides/qc-scholars-guide/',image:'notebook'},

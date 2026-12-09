@@ -2,7 +2,7 @@ import {readFile,writeFile,mkdir,cp,rm} from "node:fs/promises";
 import {existsSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 
-import {brand,esc,defaults,media,categories,campusImages,validate} from "../src/catalog.mjs";
+import {esc,defaults,media,categories,campusImages,validate} from "../src/catalog.mjs";
 import {home,header,directory,loadingResults,footer} from "../src/public.mjs";
 import {publicRoutes} from "../src/render.mjs";
 const root=new URL("../",import.meta.url);

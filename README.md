@@ -11,9 +11,9 @@ An independent student-centered opportunity directory and content management sys
 Static builds include pre-rendered HTML for all five category routes and seeded listing-ID.html opportunity routes, plus a 404.html fallback. Clean category paths and their .html aliases share the same content. Query-based /opportunity?id=... links remain supported by the SPA; static hosts cannot select different HTML files by query value, so generated seeded detail links use the listing-ID paths.
 
 ## Current setup and release notes
-Use [Development and deployment](docs/DEPLOYMENT.md) for current local and Vercel instructions, and [Architecture](docs/ARCHITECTURE.md) for the two editions and their trust boundaries. [Final release and handover](docs/FINAL-RELEASE.md) records the 20.0 release and its migration; check the target Supabase project's applied migration state before applying any SQL. Never reset or reseed an existing project as a routine upgrade step.
+Use [Consolidated upgrade notes](docs/UPGRADE-NOTES.md) as the current upgrade index, [Development and deployment](docs/DEPLOYMENT.md) for local and Vercel instructions, and [Architecture](docs/ARCHITECTURE.md) for the two editions and their trust boundaries. [Final release and handover](docs/FINAL-RELEASE.md) records the 20.0 release and its migration; check the target Supabase project's applied migration state before applying any SQL. Never reset or reseed an existing project as a routine upgrade step.
 
-See [Account management](docs/ACCOUNT-PRIVACY.md) for the account privacy migration and deletion function. The live database already has the migration applied; do not reapply it to restore the frontend.
+See [Account management](docs/ACCOUNT-PRIVACY.md) for the account privacy migrations and deletion function. The project owner reports migration 011 and the deletion function are deployed. Before deploying the private-avatar frontend, check the target project's migration ledger and apply migration 012 once if it is missing.
 
 ## Local development (Node.js 22+)
 ```sh
@@ -32,6 +32,7 @@ npm run dev
 - `scripts/`, `test/`, `.github/workflows/`: build and regression checks.
 - `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`: current architecture and operating instructions.
 - `docs/FINAL-RELEASE.md`: dated 20.0 release handover, migration record, privacy, optional notification setup and acceptance checklist.
+- `docs/UPGRADE-NOTES.md`: current upgrade index consolidating deployment, migrations, architecture, privacy and acceptance guidance.
 - `docs/MEDIA.md`: media sources, licenses and required attribution.
 
 Recent improvements include pre-rendered category and opportunity pages, locally bundled attributed campus photos, responsive layouts, reduced entrance-animation obstruction, keyboard navigation and contrast improvements.

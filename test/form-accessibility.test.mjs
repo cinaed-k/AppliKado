@@ -73,8 +73,8 @@ test("profile photo wording separates an optional profile photo from required up
   const offlineProfile = profilePage({ ...base, online: false });
   assert.match(onlineProfile, /Profile photo \(optional for your profile\)/);
   assert.match(onlineProfile, /name="avatar"[^>]*required aria-describedby="avatar-help"/);
-  assert.match(onlineProfile, /id="avatar-help">Choose an image file to upload\. A file is required to submit this upload form\. Uploaded profile photos are publicly accessible\./);
-  assert.doesNotMatch(offlineProfile, /Uploaded profile photos are publicly accessible/);
+  assert.match(onlineProfile, /id="avatar-help">Choose an image to upload\. A photo is optional for your profile, but required to submit this form\. Your photo is stored privately and displayed with a link that expires after one hour\./);
+  assert.doesNotMatch(offlineProfile, /Profile photos are stored in a private bucket/);
   assert.match(onlineProfile, /data-export-account/);
   assert.match(onlineProfile, /data-delete-account/);
   assert.doesNotMatch(offlineProfile, /data-(?:export|delete)-account/);

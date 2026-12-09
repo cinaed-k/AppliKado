@@ -5,6 +5,7 @@ AppliKado supports an offline/demo build and an online Supabase build. Both are 
 ## Prerequisites
 
 - Node.js 22 or newer and npm.
+- Deno 2.9.8 or newer to run the local Supabase Edge Function type check; GitHub Actions pins Deno 2.9.8 for CI.
 - Use the committed `package-lock.json` to install dependencies: `npm ci`.
 - A Supabase project is needed only for the online edition. See `supabase/migrations/`, `supabase/seed.sql`, and [the final release handover](FINAL-RELEASE.md) for the project's database setup and migration history. Apply only migrations that are missing from the target project, in filename order; do not rerun old migrations or seed data on an existing project without reviewing their effects.
 
@@ -52,9 +53,11 @@ The online build validates required public configuration, emits the online clien
 
 ## GitHub Actions quality checks
 
-`.github/workflows/quality.yml` runs on pushes and pull requests with `contents: read` permission. It uses Node.js 22 and `npm ci`, then runs `npm test`, ESLint, TypeScript checks, both builds and generated-online syntax/import checks. The online build step uses placeholder public values and performs no database operation. No production secret is required by this workflow.
+`.github/workflows/quality.yml` runs on pushes and pull requests with `contents: read` permission. It uses Node.js 22, Deno 2.9.8, and `npm ci`, then runs `npm test`, ESLint across `src/`, `scripts/`, `test/`, and `online/`, Node TypeScript checks, Deno type checks for both Supabase Edge Functions, both builds and generated-online syntax/import checks. The online build step uses placeholder public values and performs no database operation. No production secret is required by this workflow.
 
 The workflow is a code-quality gate, not proof of live Supabase permissions, email delivery, Storage policy behavior, domain configuration, browser accessibility, or push delivery. See [QA](QA.md) and [Account management](ACCOUNT-PRIVACY.md) for manual acceptance boundaries.
+
+For the local static checks, run `npm run lint`, `npm run typecheck` and `npm run typecheck:edge`. The Edge Function check requires Deno 2.9.8 or newer.
 
 ## Database and deployment safety
 

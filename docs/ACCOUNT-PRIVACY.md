@@ -2,10 +2,10 @@
 
 ## Deployment
 
-For the existing AppliKado project, migration 011 and the `delete-account` Edge Function are already deployed according to the project owner. Restoring these source files does not require rerunning the migration, reseeding, or redeploying the function. For new installations or missing backend components only, follow the steps below.
+For the existing AppliKado project, the project owner reports migration 011 and the `delete-account` Edge Function are deployed. Check the Supabase migration ledger before changing the database. The private-avatar frontend requires the new migration 012; apply it once if it is missing. Never reapply an already recorded migration or run `seed.sql` as an upgrade step.
 
-1. Back up the existing Supabase database. Run `supabase/migrations/202612080011_account_privacy.sql` after migration 010. Do not run seed.sql.
-2. In the same Supabase project's Edge Functions dashboard, create a function named `delete-account`. Paste the full contents of `supabase/functions/delete-account/index.ts` into its editor and deploy. Alternatively, from an already-linked project directory run `supabase functions deploy delete-account`. Keep JWT verification enabled initially. If the gateway rejects valid modern signing-key tokens before the handler runs, disable the legacy gateway check only for this function; the handler independently authenticates every POST via Auth `getUser(token)` and requires fresh password verification. Do not disable Auth verification in the handler.
+1. Back up the existing Supabase database and inspect its migration ledger. For an existing installation with 011 recorded, apply `supabase/migrations/202612090012_private_avatars_and_hope_grant.sql` once if it is missing. For a new installation, apply migrations in order through 012. Do not run `seed.sql` against an existing database.
+2. For a new installation or if the function is missing, in the same Supabase project's Edge Functions dashboard create a function named `delete-account`. Paste the full contents of `supabase/functions/delete-account/index.ts` into its editor and deploy. Alternatively, from an already-linked project directory run `supabase functions deploy delete-account`. Keep JWT verification enabled initially. If the gateway rejects valid modern signing-key tokens before the handler runs, disable the legacy gateway check only for this function; the handler independently authenticates every POST via Auth `getUser(token)` and requires fresh password verification. Do not disable Auth verification in the handler.
 3. The worker uses Supabase's automatically provided `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Do not paste the service role key into Vercel's browser settings, GitHub, frontend source or the function body.
 4. Upload the frontend files and let Vercel deploy. Test with a disposable student account, never an important account. No separate function is needed for JSON export.
 
@@ -15,7 +15,7 @@ My Profile → Account management lets a signed-in user export their own stored 
 
 Self-service deletion is limited to student accounts (including inactive students). Editors and administrators need project-owner assistance; shared storage ownership must be reviewed and reassigned where appropriate, not deleted blindly. If using Google or email-link sign-in without a password, use the existing password recovery flow first. Email delivery must be configured.
 
-If deletion fails after preparation, the account remains inactive with deletion pending; sign in and retry from the account screen, or contact the project owner. Do not reactivate a pending account without reviewing the cleanup state. A network timeout is not proof that deletion failed. Backups, provider logs, cached public avatars and local data on other devices may persist under their respective retention policies.
+If deletion fails after preparation, the account remains inactive with deletion pending; sign in and retry from the account screen, or contact the project owner. Do not reactivate a pending account without reviewing the cleanup state. A network timeout is not proof that deletion failed. Backups, provider logs, copies of previously viewed avatar images and local data on other devices may persist under their respective retention policies. Avatar links expire after one hour, and deleting an avatar removes the stored object.
 
 ## Acceptance checks
 
